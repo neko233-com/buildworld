@@ -170,4 +170,16 @@ describe('Settings Jenkins directory', () => {
     expect(container.textContent).toContain('更新只允许管理员手动执行')
     expect(container.textContent).toContain('点击 BuildWorld 标志旁的刷新按钮')
   })
+
+  it('saves the login rate limit switch, which defaults to off', async () => {
+    vi.mocked(api.updateGlobalSettings).mockResolvedValue({ status: 'ok' })
+    await renderSettings('/settings?section=security')
+    const toggle = container.querySelector<HTMLButtonElement>('#login-rate-limit-enabled')!
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    await act(async () => toggle.click())
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    const save = container.querySelector<HTMLButtonElement>('.settings-save-area button')!
+    await act(async () => { save.click(); await Promise.resolve() })
+    expect(api.updateGlobalSettings).toHaveBeenCalledWith(expect.objectContaining({ login_rate_limit_enabled: 'true' }))
+  })
 })

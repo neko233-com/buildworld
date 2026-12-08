@@ -30,7 +30,13 @@ func TestSCMPipelineFetchPreservesOlderPinnedCommit(t *testing.T) {
 	if err := os.WriteFile(file, []byte("old pinned definition"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runRunnerSCMGit(t, "-C", repository, "add", "Jenkinsfile")
+	if err := os.WriteFile(filepath.Join(repository, ".gitattributes"), []byte("Game.asset filter=fixture\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repository, "Game.asset"), []byte("game asset"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runRunnerSCMGit(t, "-C", repository, "add", "Jenkinsfile", ".gitattributes", "Game.asset")
 	runRunnerSCMGit(t, "-C", repository, "commit", "-m", "old")
 	runRunnerSCMGit(t, "-C", repository, "branch", "-M", "main")
 	revisionBytes, err := exec.Command("git", "-C", repository, "rev-parse", "HEAD").Output()
@@ -55,6 +61,19 @@ func TestSCMPipelineFetchPreservesOlderPinnedCommit(t *testing.T) {
 	})
 	if err != nil || got != revision || content != "old pinned definition" {
 		t.Fatalf("content=%q revision=%q error=%v", content, got, err)
+	}
+	// A required failing smudge filter proves that fetching the branch's
+	// pipeline did not check out unrelated game assets.
+	t.Setenv("GIT_CONFIG_COUNT", "2")
+	t.Setenv("GIT_CONFIG_KEY_0", "filter.fixture.smudge")
+	t.Setenv("GIT_CONFIG_VALUE_0", "exit 1")
+	t.Setenv("GIT_CONFIG_KEY_1", "filter.fixture.required")
+	t.Setenv("GIT_CONFIG_VALUE_1", "true")
+	content, _, got, err = engine.FetchSCMPipelineWithRevision(context.Background(), engine.SCMPipelineSource{
+		RepoURL: originURL, Branch: "main", Path: "Jenkinsfile", Format: engine.FormatJenkinsfile,
+	})
+	if err != nil || got == revision || content != "new definition" {
+		t.Fatalf("branch tip content=%q revision=%q error=%v", content, got, err)
 	}
 }
 

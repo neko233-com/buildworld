@@ -77,6 +77,9 @@ func buildLogMessage(line string) string {
 }
 
 func findTimelineStep(steps []BuildTimelineStep, stage, name string, after int) int {
+	if after < -1 {
+		after = -1
+	}
 	for i := after + 1; i < len(steps); i++ {
 		if steps[i].Stage == stage && steps[i].Name == name {
 			return i

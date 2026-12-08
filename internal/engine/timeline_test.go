@@ -40,6 +40,15 @@ func TestParseBuildTimelineRunningUsesPlanOrder(t *testing.T) {
 	}
 }
 
+func TestParseBuildTimelineCompletionWithoutStart(t *testing.T) {
+	config := &BuildConfig{Stages: []Stage{{Name: "Build", Steps: []Step{{Name: "Compile"}}}}}
+	logText := strings.Join([]string{encodeTimelinePlan(config), "=== Stage: Build ===", "--- Step complete: Compile ---"}, "\n")
+	timeline := ParseBuildTimeline("running", logText)
+	if len(timeline.Steps) != 1 || timeline.Steps[0].Status != "success" {
+		t.Fatalf("unexpected timeline: %#v", timeline)
+	}
+}
+
 func TestParseBuildTimelineFailureSkipsRemainingSteps(t *testing.T) {
 	config := &BuildConfig{Stages: []Stage{
 		{Name: "Verify", Steps: []Step{{Name: "Compile"}, {Name: "Test"}, {Name: "Package"}}},

@@ -120,22 +120,37 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "username and password required")
 		return
 	}
-	// Only the socket peer is trusted. Forwarded headers require a separately
-	// configured trusted proxy and must not let callers choose their rate key.
-	peer, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil || peer == "" || h.d.Store == nil {
+	if h.d.Store == nil {
 		writeErr(w, http.StatusServiceUnavailable, "login protection unavailable")
 		return
 	}
-	allowed, err := h.d.Store.ReserveLoginAttempt(req.Username, peer)
+	settings, err := h.d.Store.ListEnvVars("system", nil)
 	if err != nil {
 		writeErr(w, http.StatusServiceUnavailable, "login protection unavailable")
 		return
 	}
-	if !allowed {
-		w.Header().Set("Retry-After", "300")
-		writeErr(w, http.StatusTooManyRequests, "too many login attempts")
-		return
+	for _, setting := range settings {
+		enabled, _ := strconv.ParseBool(setting.Value)
+		if setting.Name != "login_rate_limit_enabled" || !enabled {
+			continue
+		}
+		// Forwarded headers are untrusted unless a trusted proxy is configured.
+		peer, _, peerErr := net.SplitHostPort(r.RemoteAddr)
+		if peerErr != nil || peer == "" {
+			writeErr(w, http.StatusServiceUnavailable, "login protection unavailable")
+			return
+		}
+		allowed, limitErr := h.d.Store.ReserveLoginAttempt(req.Username, peer)
+		if limitErr != nil {
+			writeErr(w, http.StatusServiceUnavailable, "login protection unavailable")
+			return
+		}
+		if !allowed {
+			w.Header().Set("Retry-After", "300")
+			writeErr(w, http.StatusTooManyRequests, "too many login attempts")
+			return
+		}
+		break
 	}
 
 	user, err := h.d.Store.GetUserByUsername(req.Username)

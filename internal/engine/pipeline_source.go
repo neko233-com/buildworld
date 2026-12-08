@@ -376,6 +376,9 @@ func fetchSCMObject(ctx context.Context, src SCMPipelineSource, requirePipeline 
 
 	client := git.NewClient()
 	explicitRef := strings.HasPrefix(branch, "refs/") && !strings.HasPrefix(branch, "refs/tags/")
+	// Normal branch lookups need only the pipeline blob. Avoid checking out a
+	// game project's assets and running LFS filters in the API request.
+	readFromGit := src.CredSSHKey == "" && src.Revision == "" && !strings.HasPrefix(branch, "refs/tags/") && !explicitRef
 	if src.CredSSHKey != "" {
 		if err := client.CloneWithSSHContext(ctx, cloneURL, dest, src.CredUser, src.CredSSHKey); err != nil {
 			return "", "", "", "", err
@@ -383,7 +386,7 @@ func fetchSCMObject(ctx context.Context, src SCMPipelineSource, requirePipeline 
 	} else {
 		args := []string{"clone"}
 		if src.Revision == "" && !strings.HasPrefix(branch, "refs/tags/") && !explicitRef {
-			args = append(args, "--branch", branch, "--depth", "1")
+			args = append(args, "--branch", branch, "--depth", "1", "--filter=blob:none", "--no-checkout")
 		} else if src.Revision != "" && !strings.HasPrefix(branch, "refs/tags/") && !explicitRef {
 			// A pinned build needs its exact commit, not the full repository
 			// history. Fetch it explicitly below if it is outside this tip.
@@ -446,21 +449,39 @@ func fetchSCMObject(ctx context.Context, src SCMPipelineSource, requirePipeline 
 	if filepath.IsAbs(cleanPath) || cleanPath == ".." || strings.HasPrefix(cleanPath, ".."+string(filepath.Separator)) {
 		return "", "", "", "", fmt.Errorf("SCM pipeline path escapes the repository")
 	}
-	filePath, err := filepath.EvalSymlinks(filepath.Join(dest, cleanPath))
-	if err != nil {
-		return "", "", "", "", fmt.Errorf("resolve SCM pipeline file: %w", err)
-	}
-	resolvedRoot, err := filepath.EvalSymlinks(dest)
-	if err != nil {
-		return "", "", "", "", fmt.Errorf("resolve SCM checkout: %w", err)
-	}
-	relative, err := filepath.Rel(resolvedRoot, filePath)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return "", "", "", "", fmt.Errorf("SCM pipeline path escapes the repository")
-	}
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return "", "", "", "", fmt.Errorf("read SCM pipeline file %q: %w", src.Path, err)
+	var data []byte
+	if readFromGit {
+		gitPath := filepath.ToSlash(cleanPath)
+		entryCmd := processtree.CommandContext(ctx, "git", "-C", dest, "ls-tree", "-z", revision, "--", ":(literal)"+gitPath)
+		entryCmd.Env = git.NonInteractiveEnvironment(entryCmd.Environ())
+		entry, entryErr := entryCmd.Output()
+		parts := strings.SplitN(strings.TrimSuffix(string(entry), "\x00"), "\t", 2)
+		if entryErr != nil || len(parts) != 2 || parts[1] != gitPath || (!strings.HasPrefix(parts[0], "100644 blob ") && !strings.HasPrefix(parts[0], "100755 blob ")) {
+			return "", "", "", "", fmt.Errorf("SCM pipeline file %q is not a regular repository file", src.Path)
+		}
+		showCmd := processtree.CommandContext(ctx, "git", "-C", dest, "show", revision+":"+gitPath)
+		showCmd.Env = git.NonInteractiveEnvironment(showCmd.Environ())
+		data, err = showCmd.Output()
+		if err != nil {
+			return "", "", "", "", fmt.Errorf("read SCM pipeline file %q: %w", src.Path, err)
+		}
+	} else {
+		filePath, err := filepath.EvalSymlinks(filepath.Join(dest, cleanPath))
+		if err != nil {
+			return "", "", "", "", fmt.Errorf("resolve SCM pipeline file: %w", err)
+		}
+		resolvedRoot, err := filepath.EvalSymlinks(dest)
+		if err != nil {
+			return "", "", "", "", fmt.Errorf("resolve SCM checkout: %w", err)
+		}
+		relative, err := filepath.Rel(resolvedRoot, filePath)
+		if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+			return "", "", "", "", fmt.Errorf("SCM pipeline path escapes the repository")
+		}
+		data, err = os.ReadFile(filePath)
+		if err != nil {
+			return "", "", "", "", fmt.Errorf("read SCM pipeline file %q: %w", src.Path, err)
+		}
 	}
 	content := string(data)
 

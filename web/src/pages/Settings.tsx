@@ -47,7 +47,7 @@ function resolveSettingsView(value: string | null): SettingsView {
 
 const editableKeys = [
   'host', 'build_timeout', 'build_concurrency', 'local_agent_concurrency',
-  'cpu_limit_percent', 'background_mode',
+  'cpu_limit_percent', 'background_mode', 'login_rate_limit_enabled',
   'retry_policy', 'artifacts_path', 'build_temp_path',
   'build_log_retention_days',
   'go_validation_enabled', 'go_version', 'go_checks', 'node_validation_enabled',
@@ -57,7 +57,7 @@ const editableKeys = [
 const defaults: SettingsMap = {
   host: '0.0.0.0', port: '8080', build_timeout: '1800',
   build_concurrency: '16', local_agent_concurrency: '16', cpu_limit_percent: '25',
-  background_mode: 'true', retry_policy: 'failed_once',
+  background_mode: 'true', login_rate_limit_enabled: 'false', retry_policy: 'failed_once',
   artifacts_path: './artifacts', build_temp_path: './build_temp',
   build_log_retention_days: '30',
   go_validation_enabled: 'true', go_version: '1.26', go_checks: 'fmt,vet,test,build',
@@ -666,6 +666,7 @@ ${steps.join(',\n')}
 
         {section === 'security' && <div className="settings-pane">
           <SectionHeading icon={ShieldCheck} title={t('settings.security')} description={t('settings.securityDescription')} />
+          <section className="settings-form-section"><Toggle id="login-rate-limit-enabled" label={locale === 'zh-CN' ? '登录限流' : 'Login rate limit'} description={locale === 'zh-CN' ? '默认关闭；开启后限制登录尝试。保存后立即生效。' : 'Disabled by default. Limits login attempts when enabled; takes effect on save.'} checked={draft.login_rate_limit_enabled === 'true'} onChange={value => set('login_rate_limit_enabled', String(value))} /></section>
           <section className="security-audit-list">{DISTRIBUTED_WORKERS_ENABLED && <article><span><KeyRound size={16} /></span><div><h3>{t('settings.agentCredentialSecurity')}</h3><p>{t('settings.agentCredentialSecurityHelp')}</p></div><em className={draft.agent_enrollment_token_configured === 'true' ? 'ready' : 'warning'}>{draft.agent_enrollment_token_configured === 'true' ? t('settings.configured') : t('settings.notConfigured')}</em></article>}<article><span><HardDrive size={16} /></span><div><h3>{t('settings.workspaceBoundary')}</h3><p>{t('settings.workspaceBoundaryHelp')}</p></div><em className="ready">{t('settings.enforced')}</em></article><article><span><ShieldCheck size={16} /></span><div><h3>{t('settings.secretMasking')}</h3><p>{t('settings.secretMaskingHelp')}</p></div><em className="ready">{t('settings.enforced')}</em></article></section>
         </div>}
 

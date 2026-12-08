@@ -51,6 +51,7 @@ func defaultGlobalSettings(cfg *config.Config) map[string]string {
 		"local_agent_concurrency":          strconv.Itoa(engine.DefaultBuildConcurrency),
 		"cpu_limit_percent":                "25",
 		"background_mode":                  "true",
+		"login_rate_limit_enabled":         "false",
 		"retry_policy":                     "failed_once",
 		"artifacts_path":                   "./artifacts",
 		"build_temp_path":                  "./build_temp",
@@ -110,7 +111,7 @@ func validateGlobalSetting(name, value string) error {
 		if err != nil || parsed < 5 || parsed > 100 {
 			return fmt.Errorf("cpu_limit_percent must be between 5 and 100")
 		}
-	case "go_validation_enabled", "node_validation_enabled", "validation_fail_fast", "background_mode":
+	case "go_validation_enabled", "node_validation_enabled", "validation_fail_fast", "background_mode", "login_rate_limit_enabled":
 		if _, err := strconv.ParseBool(value); err != nil {
 			return fmt.Errorf("%s must be true or false", name)
 		}
