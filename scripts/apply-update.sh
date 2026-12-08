@@ -22,6 +22,8 @@ system_supervised=0
 pause_attempted=0
 bin_link=
 ledger_before=
+worker_runtime=tuanjie-macos-arm64
+worker_moved=0
 
 json_escape() {
   printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g'
@@ -99,6 +101,12 @@ do
   [ -f "$stage/$required" ] || fail "update bundle is incomplete"
 done
 chmod 755 "$stage/buildworld" "$stage/buildworld-server" "$stage/buildworld-worker" "$stage/apply-update.sh"
+# A worker's persistent runtime and build workspaces are not release assets.
+# They must be transferred in place, never overwritten by an incoming bundle.
+[ ! -e "$stage/$worker_runtime" ] && [ ! -L "$stage/$worker_runtime" ] || fail "update bundle contains a reserved worker runtime"
+if [ -e "$install_dir/$worker_runtime" ] || [ -L "$install_dir/$worker_runtime" ]; then
+  [ -d "$install_dir/$worker_runtime" ] && [ ! -L "$install_dir/$worker_runtime" ] || fail "worker runtime path is unsafe"
+fi
 
 if command -v buildworld >/dev/null 2>&1; then
   bin_link="$(command -v buildworld)"
@@ -209,6 +217,12 @@ restore_previous() {
     [ -n "$ledger_before" ] && [ "$ledger_after" = "$ledger_before" ] || return 1
   fi
   if [ "$activated" = "1" ] && [ -d "$install_dir" ]; then
+    if [ "$worker_moved" = "1" ]; then
+      [ -d "$install_dir/$worker_runtime" ] && [ ! -L "$install_dir/$worker_runtime" ] || return 1
+      [ ! -e "$previous_dir/$worker_runtime" ] && [ ! -L "$previous_dir/$worker_runtime" ] || return 1
+      mv "$install_dir/$worker_runtime" "$previous_dir/$worker_runtime" || return 1
+      worker_moved=0
+    fi
     rm -rf "$install_dir" || rollback_failed=1
   fi
   if [ "$rotated" = "1" ] && [ -d "$previous_dir" ]; then
@@ -272,6 +286,12 @@ apply_update() {
   rotated=1
   mv "$stage" "$install_dir" || return 1
   activated=1
+  if [ -e "$previous_dir/$worker_runtime" ] || [ -L "$previous_dir/$worker_runtime" ]; then
+    [ -d "$previous_dir/$worker_runtime" ] && [ ! -L "$previous_dir/$worker_runtime" ] || return 1
+    [ ! -e "$install_dir/$worker_runtime" ] && [ ! -L "$install_dir/$worker_runtime" ] || return 1
+    mv "$previous_dir/$worker_runtime" "$install_dir/$worker_runtime" || return 1
+    worker_moved=1
+  fi
   if [ "$bin_link" != "$install_dir/buildworld" ]; then
     mkdir -p "$(dirname "$bin_link")" || return 1
     ln -sf "$install_dir/buildworld" "$bin_link" || return 1

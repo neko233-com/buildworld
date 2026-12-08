@@ -91,6 +91,11 @@ func TestSystemSupervisorUpdate(t *testing.T) {
 			}
 			writeTestFile(t, filepath.Join(install, "marker"), "current", 0o600)
 			writeTestFile(t, filepath.Join(previous, "marker"), "older", 0o600)
+			workerState := filepath.Join(install, "tuanjie-macos-arm64", "build_temp", "workspace", "marker")
+			if err := os.MkdirAll(filepath.Dir(workerState), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			writeTestFile(t, workerState, "worker data", 0o600)
 			cli := updateTestCLI("current")
 			if tc.failure == "unhealthy-before" {
 				cli = strings.Replace(cli, "status) echo 'is running'", "status) echo 'is stopped'", 1)
@@ -165,6 +170,13 @@ func TestSystemSupervisorUpdate(t *testing.T) {
 			state, err := os.ReadFile(status)
 			if err != nil || !strings.Contains(string(state), `"status":"`+tc.status+`"`) {
 				t.Fatalf("status=%s err=%v output=%s", state, err, output)
+			}
+			workerData, err := os.ReadFile(workerState)
+			if err != nil || string(workerData) != "worker data" {
+				t.Fatalf("worker runtime lost: %q, %v", workerData, err)
+			}
+			if _, err := os.Stat(filepath.Join(previous, "tuanjie-macos-arm64")); !os.IsNotExist(err) {
+				t.Fatalf("worker workspace was duplicated into rollback snapshot: %v", err)
 			}
 			for path, want := range map[string]string{install: tc.current, previous: tc.previous} {
 				got, err := os.ReadFile(filepath.Join(path, "marker"))
