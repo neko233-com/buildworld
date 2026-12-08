@@ -6,6 +6,17 @@ All notable BuildWorld changes are recorded here. The project follows
 
 ## [Unreleased]
 
+## [1.17.7] - 2026-12-08
+
+### Changed
+
+- Make login rate limiting configurable and disabled by default for intranet automation.
+- Read branch pipeline definitions without checking out unrelated game assets.
+
+### Fixed
+
+- Avoid timeline parsing crashes when completion markers have no preceding start marker.
+
 ## [1.17.6] - 2026-11-26
 
 ### Added
