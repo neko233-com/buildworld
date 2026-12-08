@@ -111,11 +111,12 @@ case "$(uname -s)" in
     [ -f "$HOME/Library/LaunchAgents/com.buildworld.server.plist" ] && had_autostart=1
     system_plist=/Library/LaunchDaemons/com.buildworld.server.plist
     system_bridge=/usr/local/libexec/buildworld-system-supervisor
-    system_info="$(/bin/launchctl list com.buildworld.server 2>/dev/null || true)"
+    system_info="$(/bin/launchctl print system/com.buildworld.server 2>/dev/null || true)"
     if [ -e "$system_plist" ] && [ -z "$system_info" ]; then
       fail "cannot identify the configured system supervisor"
     fi
-    if printf '%s\n' "$system_info" | grep -q '"LimitLoadToSessionType" = "System"'; then
+    if [ -e "$system_plist" ]; then
+      printf '%s\n' "$system_info" | grep -Eq '^[[:space:]]*type = LaunchDaemon[[:space:]]*$' || fail "configured supervisor is not a system LaunchDaemon"
       # The root bridge has exactly one executable entry and three fixed
       # actions. Verify both it and the daemon before any service is stopped.
       for protected in "$system_plist" "$system_bridge"; do
@@ -129,7 +130,7 @@ case "$(uname -s)" in
       [ "$(/usr/libexec/PlistBuddy -c 'Print :UserName' "$system_plist")" = "$(id -un)" ] || fail "system supervisor user mismatch"
       [ "$(/usr/libexec/PlistBuddy -c 'Print :RunAtLoad' "$system_plist")" = true ] || fail "system supervisor does not start at load"
       [ "$(/usr/libexec/PlistBuddy -c 'Print :KeepAlive' "$system_plist")" = true ] || fail "system supervisor does not keep the service alive"
-      system_pid="$(printf '%s\n' "$system_info" | awk -F= '/"PID" =/ { gsub(/[;[:space:]]/, "", $2); print $2; exit }')"
+      system_pid="$(printf '%s\n' "$system_info" | awk -F= '/^[[:space:]]*pid =/ { gsub(/[[:space:]]/, "", $2); print $2; exit }')"
       case "$system_pid" in ''|*[!0-9]*) fail "system supervisor PID is invalid" ;; esac
       [ "$system_pid" -gt 0 ] || fail "system supervisor PID is invalid"
       system_executable="$(/bin/ps -p "$system_pid" -o comm= | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
@@ -163,7 +164,7 @@ stop_server() {
     else
       # An unavailable bridge is not evidence of a stopped daemon. Refuse to
       # replace binaries while either launchd or the control port is present.
-      ! /bin/launchctl list com.buildworld.server >/dev/null 2>&1 || return 1
+      ! /bin/launchctl print system/com.buildworld.server >/dev/null 2>&1 || return 1
       ! /usr/bin/nc -z -w 2 127.0.0.1 8080 >/dev/null 2>&1
     fi
   else

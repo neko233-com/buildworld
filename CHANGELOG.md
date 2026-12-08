@@ -16,6 +16,7 @@ All notable BuildWorld changes are recorded here. The project follows
 ### Fixed
 
 - Avoid timeline parsing crashes when completion markers have no preceding start marker.
+- Identify macOS system LaunchDaemons in the system domain before applying updates.
 
 ## [1.17.6] - 2026-11-26
 
