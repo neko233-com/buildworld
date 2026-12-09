@@ -1,16 +1,59 @@
 package api
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"regexp"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/neko233-com/buildworld/internal/auth"
 	"github.com/neko233-com/buildworld/internal/store"
 	"github.com/neko233-com/buildworld/internal/workercontrol"
 )
+
+var workerAddressHost = regexp.MustCompile(`^[A-Za-z0-9.-]+$`)
+
+func validWorkerAddress(address string) bool {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil || host == "" || len(host) > 253 || (net.ParseIP(host) == nil && !workerAddressHost.MatchString(host)) {
+		return false
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n > 0 && n <= 65535
+}
+
+func (h *handlers) updateWorkerAddress(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 2048)
+	var input struct {
+		Expected string `json:"expected_address"`
+		Address  string `json:"address"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || !validWorkerAddress(input.Expected) || !validWorkerAddress(input.Address) {
+		writeErr(w, http.StatusBadRequest, "invalid worker address")
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if err := h.d.Store.UpdateWorkerAddress(id, input.Expected, input.Address); err != nil {
+		switch {
+		case errors.Is(err, store.ErrWorkerOperationConflict):
+			writeErr(w, http.StatusConflict, "worker must be drained, idle, and retain the expected address")
+		case errors.Is(err, sql.ErrNoRows):
+			writeErr(w, http.StatusNotFound, "worker not found")
+		default:
+			writeErr(w, http.StatusInternalServerError, "cannot update worker address")
+		}
+		return
+	}
+	h.audit(r, "update", "worker", id, "address="+input.Address)
+	writeJSON(w, http.StatusOK, map[string]string{"address": input.Address})
+}
 
 func (h *handlers) workerRuntime(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")

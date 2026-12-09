@@ -15,6 +15,26 @@ import (
 var ErrWorkerOperationConflict = errors.New("worker operation request conflicts with existing input")
 var workerRequestPattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,128}$`)
 
+// UpdateWorkerAddress updates a drained idle worker with a compare-and-swap.
+// It does not change worker identity, token, labels, or capacity.
+func (s *Store) UpdateWorkerAddress(id, expected, address string) error {
+	result, err := s.db.Exec(`UPDATE workers SET address=? WHERE id=? AND address=? AND active_builds=0 AND EXISTS (SELECT 1 FROM worker_controls c WHERE c.worker_id=workers.id AND c.draining=TRUE)`, address, id, expected)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 1 {
+		return nil
+	}
+	if _, err := s.GetWorker(id); err != nil {
+		return err
+	}
+	return ErrWorkerOperationConflict
+}
+
 func (s *Store) GetWorkerOperation(workerID, id string) (*workercontrol.Operation, error) {
 	var raw string
 	if err := s.db.QueryRow(`SELECT receipt FROM worker_operations WHERE worker_id=? AND id=?`, workerID, id).Scan(&raw); err != nil {

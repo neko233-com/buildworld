@@ -6,6 +6,12 @@ All notable BuildWorld changes are recorded here. The project follows
 
 ## [Unreleased]
 
+## [1.17.11] - 2026-12-09
+
+### Added
+
+- Allow administrators to change a drained idle worker's connection address with an expected-address check.
+
 ## [1.17.10] - 2026-12-09
 
 ### Fixed

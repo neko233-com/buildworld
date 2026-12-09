@@ -57,9 +57,21 @@ func TestWorkerManagementRequiresAdminAndWorkerScopedHeartbeat(t *testing.T) {
 			t.Fatalf("anonymous admitted: %s %d", path, response.Code)
 		}
 	}
+	if response := call("PUT", "/api/agents/worker/address", "viewer", `{}`, ""); response.Code != 403 {
+		t.Fatalf("viewer changed worker address: %d", response.Code)
+	}
+	if response := call("PUT", "/api/agents/worker/address", "admin", `{"expected_address":"localhost:1","address":"127.0.0.1:16051"}`, ""); response.Code != 409 {
+		t.Fatalf("undrained worker changed address: %d", response.Code)
+	}
+	if response := call("PUT", "/api/agents/worker/address", "admin", `{"expected_address":"localhost:1","address":"bad/path:1"}`, ""); response.Code != 400 {
+		t.Fatalf("invalid address accepted: %d", response.Code)
+	}
 	queued := call("POST", "/api/agents/worker/operations", "admin", `{"kind":"drain","request_id":"fixed-request"}`, "")
 	if queued.Code != 202 {
 		t.Fatal(queued.Code, queued.Body.String())
+	}
+	if response := call("PUT", "/api/agents/worker/address", "admin", `{"expected_address":"localhost:1","address":"127.0.0.1:16051"}`, ""); response.Code != 200 {
+		t.Fatalf("drained address update: %d %s", response.Code, response.Body.String())
 	}
 	var operation workercontrol.Operation
 	_ = json.Unmarshal(queued.Body.Bytes(), &operation)

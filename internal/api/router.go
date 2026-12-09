@@ -182,6 +182,7 @@ func NewRouter(d Deps) http.Handler {
 				r.Get("/heartbeat/{id}/bundle/{operation}", h.downloadWorkerBundle)
 				r.Route("/{id}", func(r chi.Router) {
 					r.With(adminOnly).Delete("/", h.deleteAgent)
+					r.With(adminOnly, auth.RequireAPITokenScope(auth.ScopeSystemUpdate)).Put("/address", h.updateWorkerAddress)
 					r.With(adminOnly).Get("/runtime", h.workerRuntime)
 					r.With(adminOnly).Post("/operations", h.queueWorkerOperation)
 					r.With(adminOnly, auth.RequireAPITokenScope(auth.ScopeSystemUpdate)).Post("/update", h.uploadWorkerUpdate)

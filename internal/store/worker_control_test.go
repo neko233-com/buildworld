@@ -78,6 +78,40 @@ func TestWorkerControlDrainsWithoutReleasingRunningLeases(t *testing.T) {
 	}
 }
 
+func TestWorkerAddressUpdateRequiresDrainedIdleAndExpectedAddress(t *testing.T) {
+	s, cleanup := newTestStore(t)
+	defer cleanup()
+	_, err := s.CreateWorker("worker-address", "worker", "old.example:6051", "hash", nil, 2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateWorkerAddress("worker-address", "old.example:6051", "127.0.0.1:16051"); !errors.Is(err, ErrWorkerOperationConflict) {
+		t.Fatalf("undrained update: %v", err)
+	}
+	if ok, err := s.TryAcquireWorker("worker-address"); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if _, err := s.QueueWorkerOperation("worker-address", workercontrol.Operation{Kind: "drain", RequestID: "address-drain"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateWorkerAddress("worker-address", "old.example:6051", "127.0.0.1:16051"); !errors.Is(err, ErrWorkerOperationConflict) {
+		t.Fatalf("busy update: %v", err)
+	}
+	if err := s.ReleaseWorker("worker-address"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateWorkerAddress("worker-address", "incorrect:1", "127.0.0.1:16051"); !errors.Is(err, ErrWorkerOperationConflict) {
+		t.Fatalf("stale update: %v", err)
+	}
+	if err := s.UpdateWorkerAddress("worker-address", "old.example:6051", "127.0.0.1:16051"); err != nil {
+		t.Fatal(err)
+	}
+	w, err := s.GetWorker("worker-address")
+	if err != nil || w.Address != "127.0.0.1:16051" || w.Name != "worker" {
+		t.Fatalf("updated worker: %#v %v", w, err)
+	}
+}
+
 func TestWorkerControlRejectsInvalidAdmissionAndCompletion(t *testing.T) {
 	s, cleanup := newTestStore(t)
 	defer cleanup()
