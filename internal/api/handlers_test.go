@@ -121,6 +121,9 @@ func TestVersionEndpoint(t *testing.T) {
 	if resp["build_idempotency_lookup"] != "v1" {
 		t.Error("idempotency lookup capability was not advertised")
 	}
+	if resp["worker_selection"] != "v1" {
+		t.Error("exact worker selection capability was not advertised")
+	}
 }
 
 func TestVersionEndpointMethodNotAllowed(t *testing.T) {

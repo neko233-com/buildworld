@@ -669,6 +669,11 @@ func (r *BuildRunner) run(ctx context.Context, buildID int64) {
 		r.fail(buildID, start, err.Error(), project)
 		return
 	}
+	workerID, _ := parseParams(build.Parameters)["BUILDWORLD_WORKER_ID"].(string)
+	if workerID != "" && len(cfg.AgentRequirements) == 0 {
+		r.failWithoutRetry(buildID, start, "worker selection requires remote agent requirements", project)
+		return
+	}
 	r.configureBuildSecretMasker(build, project, cfg)
 	defer r.clearBuildSecretMasker(buildID)
 	localExecution := len(cfg.AgentRequirements) == 0
@@ -730,7 +735,7 @@ func (r *BuildRunner) run(ctx context.Context, buildID int64) {
 		}
 	}
 	if len(cfg.AgentRequirements) > 0 {
-		worker := r.selectRemoteWorker(cfg)
+		worker := r.selectRemoteWorker(cfg, workerID)
 		if worker == nil {
 			if r.markRemoteWaiting(buildID) {
 				r.log(buildID, "queue", "Waiting for a matching remote worker slot")
@@ -1407,8 +1412,9 @@ func (r *BuildRunner) matchAgent(build *store.Build, project *store.Project) boo
 // selectRemoteWorker only dispatches when a pipeline explicitly asks for an
 // agent label/pool. Empty requirements intentionally keep Buildworld's embedded
 // local worker as the default scheduler. When multiple workers in the same pool
-// match, round-robin distributes builds across them.
-func (r *BuildRunner) selectRemoteWorker(cfg *BuildConfig) *store.Worker {
+// match, round-robin distributes builds across them. A nonempty workerID pins
+// the build to that worker and never falls back to another candidate.
+func (r *BuildRunner) selectRemoteWorker(cfg *BuildConfig, workerID string) *store.Worker {
 	if len(cfg.AgentRequirements) == 0 {
 		return nil
 	}
@@ -1419,7 +1425,7 @@ func (r *BuildRunner) selectRemoteWorker(cfg *BuildConfig) *store.Worker {
 	}
 	var candidates []*store.Worker
 	for _, w := range workers {
-		if r.workerMatchesRequirements(w, cfg.AgentRequirements) && w.ActiveBuilds < w.MaxConcurrentBuilds {
+		if (workerID == "" || w.ID == workerID) && r.workerMatchesRequirements(w, cfg.AgentRequirements) && w.ActiveBuilds < w.MaxConcurrentBuilds {
 			candidates = append(candidates, w)
 		}
 	}

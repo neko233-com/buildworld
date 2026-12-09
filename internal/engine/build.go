@@ -118,6 +118,9 @@ func ResolveBuildParameters(parameters []BuildParameter, supplied map[string]int
 				return nil, fmt.Errorf("release metadata parameter %s must be a public string", name)
 			}
 		}
+		if name == "BUILDWORLD_WORKER_ID" && (parameter.IsSecret || !strings.EqualFold(strings.TrimSpace(parameter.Type), "string")) {
+			return nil, fmt.Errorf("BUILDWORLD_WORKER_ID must be a public string")
+		}
 		if name == "RELEASE_SHARED_SERVICE" && (parameter.IsSecret || !strings.EqualFold(strings.TrimSpace(parameter.Type), "string")) {
 			return nil, fmt.Errorf("RELEASE_SHARED_SERVICE must be a public string")
 		}
@@ -151,6 +154,12 @@ func ResolveBuildParameters(parameters []BuildParameter, supplied map[string]int
 
 	if err := ValidateBuildParameters(parameters, resolved); err != nil {
 		return nil, err
+	}
+	if worker, exists := resolved["BUILDWORLD_WORKER_ID"]; exists {
+		value, ok := worker.(string)
+		if !ok || (value != "" && !regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`).MatchString(value)) {
+			return nil, fmt.Errorf("BUILDWORLD_WORKER_ID must be an exact worker ID")
+		}
 	}
 	if environment, exists := resolved["RELEASE_ENVIRONMENT"]; exists {
 		if value, ok := environment.(string); !ok || !releasemeta.ValidEnvironment(value) {

@@ -6,6 +6,12 @@ All notable BuildWorld changes are recorded here. The project follows
 
 ## [Unreleased]
 
+## [1.17.9] - 2026-12-09
+
+### Added
+
+- Allow pipelines to declare `BUILDWORLD_WORKER_ID` for exact remote-worker selection while retaining their label and capacity requirements.
+
 ## [1.17.8] - 2026-12-09
 
 ### Fixed
