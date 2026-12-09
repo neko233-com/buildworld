@@ -28,6 +28,28 @@ func queueFixture(t *testing.T, data *Store, count int) ([]*Build, []*BuildQueue
 	return builds, items
 }
 
+func TestQueuedCancellationCannotStopOrRestartRunningBuild(t *testing.T) {
+	data, cleanup := newTestStore(t)
+	defer cleanup()
+	builds, _ := queueFixture(t, data, 2)
+	if err := data.CancelQueuedBuild(builds[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := data.StartBuild(builds[0].ID); !errors.Is(err, ErrBuildNotCancellable) {
+		t.Fatalf("cancelled build started: %v", err)
+	}
+	if err := data.StartBuild(builds[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := data.CancelQueuedBuild(builds[1].ID); !errors.Is(err, ErrBuildNotCancellable) {
+		t.Fatalf("running build cancelled: %v", err)
+	}
+	running, err := data.GetBuild(builds[1].ID)
+	if err != nil || running.Status != "running" {
+		t.Fatalf("running build changed: %#v %v", running, err)
+	}
+}
+
 func TestReorderQueuedBuildQueueItemNormalizesStableOrder(t *testing.T) {
 	data, cleanup := newTestStore(t)
 	defer cleanup()

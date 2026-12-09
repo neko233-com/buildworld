@@ -40,6 +40,40 @@ func TestBuildQueueCapacityUsesStoredBuiltinLimit(t *testing.T) {
 	}
 }
 
+func TestCancelQueuedBuildRejectsStartedTask(t *testing.T) {
+	data, err := store.New(filepath.Join(t.TempDir(), "cancel-queued.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer data.Close()
+	project, err := data.CreateProject("cancel-queued", "", "", "git", "main", `{"stages":[]}`, 0, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queued, err := data.CreateBuild(project.ID, 1, "manual", "main", "", "", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	running, err := data.CreateBuild(project.ID, 2, "manual", "main", "", "", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := data.StartBuild(running.ID); err != nil {
+		t.Fatal(err)
+	}
+	handler := &handlers{d: Deps{Store: data}}
+	for _, tc := range []struct {
+		id   int64
+		code int
+	}{{queued.ID, http.StatusOK}, {running.ID, http.StatusConflict}} {
+		response := httptest.NewRecorder()
+		handler.cancelQueuedBuild(response, requestWithRouteID(http.MethodPost, "/api/builds/1/cancel-queued", nil, tc.id))
+		if response.Code != tc.code {
+			t.Fatalf("build %d: status=%d body=%s", tc.id, response.Code, response.Body.String())
+		}
+	}
+}
+
 func TestBuildQueueCapacityReportsEffectiveGlobalAndLocalLimits(t *testing.T) {
 	data, err := store.New(filepath.Join(t.TempDir(), "queue-capacity-effective.db"))
 	if err != nil {

@@ -1115,8 +1115,39 @@ func (s *Store) UpdateBuildStatus(id int64, status string) error {
 }
 
 func (s *Store) StartBuild(id int64) error {
-	_, err := s.db.Exec("UPDATE builds SET status='running', started_at=? WHERE id = ?", time.Now(), id)
-	return err
+	result, err := s.db.Exec("UPDATE builds SET status='running', started_at=? WHERE id = ? AND status='pending'", time.Now(), id)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return ErrBuildNotCancellable
+	}
+	return nil
+}
+
+// CancelQueuedBuild and StartBuild compete on the same pending state so a
+// queued-only cancellation cannot interrupt a build which has already started.
+func (s *Store) CancelQueuedBuild(id int64) error {
+	result, err := s.db.Exec("UPDATE builds SET status='cancelled', finished_at=?, duration_ms=0 WHERE id=? AND status='pending' AND started_at IS NULL", time.Now(), id)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 1 {
+		return nil
+	}
+	var status string
+	if err := s.db.QueryRow("SELECT status FROM builds WHERE id=?", id).Scan(&status); err != nil {
+		return err
+	}
+	return ErrBuildNotCancellable
 }
 
 func (s *Store) FinishBuild(id int64, status string, durationMs int64) error {

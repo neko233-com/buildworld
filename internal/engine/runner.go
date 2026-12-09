@@ -749,7 +749,9 @@ func (r *BuildRunner) run(ctx context.Context, buildID int64) {
 	}
 	defer r.workspaces.Clean(workspace)
 
-	_ = r.store.StartBuild(buildID)
+	if err := r.store.StartBuild(buildID); err != nil {
+		return
+	}
 	_ = r.store.UpdateBuildQueueItemStatusByBuildID(buildID, "running")
 	r.log(buildID, "", encodeTimelinePlan(cfg))
 	r.broadcastStatus(buildID, "running", "", 0)
@@ -1473,7 +1475,9 @@ func (r *BuildRunner) runRemote(ctx context.Context, build *store.Build, project
 		r.fail(build.ID, start, err.Error(), project)
 		return
 	}
-	_ = r.store.StartBuild(build.ID)
+	if err := r.store.StartBuild(build.ID); err != nil {
+		return
+	}
 	_ = r.store.UpdateBuildQueueItemStatusByBuildID(build.ID, "running")
 	r.log(build.ID, "", encodeTimelinePlan(cfg))
 	r.broadcastStatus(build.ID, "running", "remote", 0)

@@ -1358,6 +1358,33 @@ func (h *handlers) getBuildChain(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, chain)
 }
 
+func (h *handlers) cancelQueuedBuild(w http.ResponseWriter, r *http.Request) {
+	id, err := parseIDInt64(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	if err = h.d.Store.CancelQueuedBuild(id); err != nil {
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			writeErr(w, http.StatusNotFound, "build not found")
+		case errors.Is(err, store.ErrBuildNotCancellable):
+			writeErr(w, http.StatusConflict, "build is no longer queued")
+		default:
+			writeErr(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+	if err = h.d.Store.UpdateBuildQueueItemStatusByBuildID(id, "cancelled"); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if h.d.Runner != nil {
+		h.d.Runner.Stop(id)
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "cancelled"})
+}
+
 func (h *handlers) stopBuild(w http.ResponseWriter, r *http.Request) {
 	id, err := parseIDInt64(r)
 	if err != nil {

@@ -161,6 +161,7 @@ func NewRouter(d Deps) http.Handler {
 					r.Get("/logs/download", h.downloadBuildLogs)
 					r.Get("/logs/search", h.searchBuildLogs)
 					r.With(editors).Post("/stop", h.stopBuild)
+					r.With(editors).Post("/cancel-queued", h.cancelQueuedBuild)
 					r.With(editors, auth.RequireAPITokenScope(auth.ScopeBuildTrigger)).Post("/retry", h.retryBuild)
 					r.With(editors).Post("/pin", h.pinBuild)
 					r.With(editors, auth.RequireAPITokenScope(auth.ScopeBuildTrigger)).Post("/approve", h.approveBuild)
