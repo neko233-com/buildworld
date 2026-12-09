@@ -6,6 +6,12 @@ All notable BuildWorld changes are recorded here. The project follows
 
 ## [Unreleased]
 
+## [1.17.8] - 2026-12-09
+
+### Fixed
+
+- Cancel queued builds atomically without interrupting builds that have already started.
+
 ## [1.17.7] - 2026-12-08
 
 ### Changed
