@@ -214,7 +214,7 @@ func TestBuildTriggerRequiresCurrentEditorRoleAndExplicitScope(t *testing.T) {
 	if scopedResponse.Code != http.StatusCreated {
 		t.Fatalf("regular build endpoint with scope status = %d, want %d; body=%s", scopedResponse.Code, http.StatusCreated, scopedResponse.Body.String())
 	}
-	for _, action := range []string{"retry", "approve"} {
+	for _, action := range []string{"retry", "approve", "cancel-queued"} {
 		response := apiTokenRequest(router, http.MethodPost, fmt.Sprintf("/api/builds/%d/%s", builds[0].ID, action), noScopeRaw, `{}`)
 		if response.Code != http.StatusForbidden {
 			t.Fatalf("%s without scope status = %d, want %d", action, response.Code, http.StatusForbidden)
