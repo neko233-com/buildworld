@@ -38,6 +38,13 @@ func TestQueuedCancellationCannotStopOrRestartRunningBuild(t *testing.T) {
 	if err := data.StartBuild(builds[0].ID); !errors.Is(err, ErrBuildNotCancellable) {
 		t.Fatalf("cancelled build started: %v", err)
 	}
+	if finished, err := data.FinishBuildUnlessQueuedCancelled(builds[0].ID, "failed", 12); err != nil || finished {
+		t.Fatalf("cancelled build was finalized: finished=%v err=%v", finished, err)
+	}
+	cancelled, err := data.GetBuild(builds[0].ID)
+	if err != nil || cancelled.Status != "cancelled" {
+		t.Fatalf("cancelled build changed: %#v %v", cancelled, err)
+	}
 	if err := data.StartBuild(builds[1].ID); err != nil {
 		t.Fatal(err)
 	}

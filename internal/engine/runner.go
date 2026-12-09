@@ -2271,11 +2271,18 @@ func (r *BuildRunner) finishFailure(buildID int64, start time.Time, msg string, 
 		r.flushDurableBuildLog(buildID, true)
 		return
 	}
+	if current, err := r.store.GetBuild(buildID); err == nil && current.Status == "cancelled" && current.StartedAt == nil {
+		r.flushDurableBuildLog(buildID, true)
+		return
+	}
 	r.log(buildID, "", "BUILD FAILED: "+msg)
 	// Persist the complete failure summary before status becomes terminal. Store
 	// status is used as the completion barrier by API clients and test runners.
 	r.flushDurableBuildLog(buildID, true)
-	_ = r.store.FinishBuild(buildID, "failed", time.Since(start).Milliseconds())
+	finished, err := r.store.FinishBuildUnlessQueuedCancelled(buildID, "failed", time.Since(start).Milliseconds())
+	if err != nil || !finished {
+		return
+	}
 	_ = r.store.UpdateBuildQueueItemStatusByBuildID(buildID, "failed")
 
 	if r.notificationService != nil && project != nil {

@@ -1155,6 +1155,17 @@ func (s *Store) FinishBuild(id int64, status string, durationMs int64) error {
 	return err
 }
 
+// FinishBuildUnlessQueuedCancelled atomically preserves a queued-only
+// cancellation that wins while the runner is still resolving the pipeline.
+func (s *Store) FinishBuildUnlessQueuedCancelled(id int64, status string, durationMs int64) (bool, error) {
+	result, err := s.db.Exec("UPDATE builds SET status=?, finished_at=?, duration_ms=? WHERE id=? AND NOT (status='cancelled' AND started_at IS NULL)", status, time.Now(), durationMs, id)
+	if err != nil {
+		return false, err
+	}
+	affected, err := result.RowsAffected()
+	return affected == 1, err
+}
+
 func (s *Store) AppendBuildLog(id int64, line string) error {
 	if err := s.CaptureReleaseResults(id, line); err != nil {
 		return err

@@ -2,7 +2,9 @@ package engine
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/neko233-com/buildworld/internal/store"
 )
@@ -32,6 +34,34 @@ func TestSelectedRemoteWorkerNeverFallsBack(t *testing.T) {
 	}
 	if got := runner.selectRemoteWorker(&BuildConfig{AgentRequirements: []string{"other"}}, "first"); got != nil {
 		t.Fatalf("incompatible worker selected: %#v", got)
+	}
+}
+
+func TestPipelineFailureAfterQueuedCancellationPreservesState(t *testing.T) {
+	db, err := store.New(filepath.Join(t.TempDir(), "cancel.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	project, err := db.CreateProject("cancel-race", "", "", "git", "main", `{}`, 0, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	build, err := db.CreateBuild(project.ID, 1, "manual", "main", "", "", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.CreateBuildQueueItem(build.ID, project.ID, project.Name, 0, build.Trigger, build.Branch); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CancelQueuedBuild(build.ID); err != nil {
+		t.Fatal(err)
+	}
+	runner := NewBuildRunner(db, nil, filepath.Join(t.TempDir(), "workspaces"), nil)
+	runner.fail(build.ID, time.Now(), "pipeline fetch interrupted", project)
+	got, err := db.GetBuild(build.ID)
+	if err != nil || got.Status != "cancelled" || strings.Contains(got.Log, "BUILD FAILED") {
+		t.Fatalf("cancelled build was changed: %#v, %v", got, err)
 	}
 }
 

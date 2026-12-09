@@ -6,6 +6,12 @@ All notable BuildWorld changes are recorded here. The project follows
 
 ## [Unreleased]
 
+## [1.17.10] - 2026-12-09
+
+### Fixed
+
+- Preserve queued cancellation when a concurrent pipeline fetch is interrupted.
+
 ## [1.17.9] - 2026-12-09
 
 ### Added
