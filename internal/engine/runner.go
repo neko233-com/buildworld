@@ -2072,14 +2072,12 @@ func (r *BuildRunner) buildEnvAt(build *store.Build, cfg *BuildConfig, project *
 	for k, v := range cfg.Environment {
 		envMap[k] = v
 	}
-	// Jenkins exposes validated build parameters to sh as environment variables.
+	// Expose validated build parameters to pipeline processes as environment variables.
 	// Keep control-plane environment (WORKSPACE/BUILD_NUMBER) authoritative.
-	if strings.EqualFold(project.PipelineFormat, "jenkinsfile") {
-		for name, value := range parseParams(build.Parameters) {
-			if pipelineEnvironmentName.MatchString(name) {
-				if _, exists := envMap[name]; !exists {
-					envMap[name] = fmt.Sprint(value)
-				}
+	for name, value := range parseParams(build.Parameters) {
+		if pipelineEnvironmentName.MatchString(name) {
+			if _, exists := envMap[name]; !exists {
+				envMap[name] = fmt.Sprint(value)
 			}
 		}
 	}

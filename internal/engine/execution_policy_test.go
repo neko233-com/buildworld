@@ -168,6 +168,32 @@ func TestJenkinsBuildParametersAreExportedWithoutReplacingBuildIdentity(t *testi
 	}
 }
 
+func TestTypeScriptBuildParametersReachWorkerEnvironment(t *testing.T) {
+	database, err := store.New(filepath.Join(t.TempDir(), "parameters.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	runner := NewBuildRunner(database, nil, t.TempDir(), nil)
+	project := &store.Project{ID: 7, Name: "typescript-parameters", PipelineFormat: "typescript"}
+	build := &store.Build{Number: 219, Parameters: `{"TARGET_PROJECT_ID":"pc-test","BUILD_ONLY":true,"WORKSPACE":"wrong","INVALID-NAME":"ignored"}`}
+	env := runner.buildEnvAt(build, &BuildConfig{}, project, "/workspace")
+	values := map[string]string{}
+	for _, item := range env {
+		if name, value, ok := strings.Cut(item, "="); ok {
+			values[name] = value
+		}
+	}
+	for name, expected := range map[string]string{"TARGET_PROJECT_ID": "pc-test", "BUILD_ONLY": "true", "WORKSPACE": "/workspace"} {
+		if values[name] != expected {
+			t.Fatalf("%s=%q, want %q", name, values[name], expected)
+		}
+	}
+	if _, ok := values["INVALID-NAME"]; ok {
+		t.Fatal("invalid shell variable exported")
+	}
+}
+
 func executionPolicyCommand(seconds int) string {
 	if runtime.GOOS == "windows" {
 		return fmt.Sprintf("ping -n %d 127.0.0.1 >NUL", seconds+1)

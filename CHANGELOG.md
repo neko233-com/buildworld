@@ -6,6 +6,12 @@ All notable BuildWorld changes are recorded here. The project follows
 
 ## [Unreleased]
 
+## [1.17.12] - 2026-12-09
+
+### Fixed
+
+- Expose validated TypeScript pipeline parameters to worker processes as environment variables, consistent with Jenkins pipelines.
+
 ## [1.17.11] - 2026-12-09
 
 ### Added
