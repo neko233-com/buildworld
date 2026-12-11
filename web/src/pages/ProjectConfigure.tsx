@@ -385,7 +385,7 @@ function ProjectConfigurePage() {
     navigate(`/projects/${projectID}`)
   }
 
-  if (!validProjectID) return <Navigate to="/projects" replace />
+  if (!validProjectID) return <Navigate to="/" replace />
   if (loading) return <PageState />
   if (error) return <PageState error={error} onRetry={reload} />
   if (!project || !form) return null

@@ -266,13 +266,14 @@ describe('BuildLogViewer', () => {
   it('combines JSON level toggles with search and continues filtering live entries', async () => {
     getBuild.mockResolvedValue({ id: 42, number: 7, project_id: 3, status: 'running', log_format: 'json' })
     getBuildLogs.mockResolvedValue({
-      log: '[10:00:00] [Watch] {"level":"info","msg":"sample ready"}\n[10:00:01] [Watch] {"level":"error","msg":"sample failed"}',
+      log: '[10:00:00] [Watch] {"level":"info","msg":"sample ready"}\n[10:00:01] [Watch] {"level":"error","msg":"sample failed"}\n[10:00:02] [Watch] {"msg":"pipeline output"}',
     })
     await renderViewer()
 
     const search = container.querySelector<HTMLInputElement>('input[aria-label="Search logs"]')!
-    const info = [...container.querySelectorAll<HTMLButtonElement>('.log-level-filters button')]
-      .find(button => button.textContent === 'INFO')!
+    const levelButtons = [...container.querySelectorAll<HTMLButtonElement>('.log-level-filters button')]
+    expect(levelButtons.map(button => button.textContent)).toEqual(['DEBUG', 'INFO', 'WARN', 'ERROR'])
+    const info = levelButtons[1]
     const viewport = container.querySelector('.plain-log-viewport')!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'sample')
@@ -281,11 +282,12 @@ describe('BuildLogViewer', () => {
     })
     expect(info.getAttribute('aria-pressed')).toBe('false')
     expect(viewport.textContent).not.toContain('sample ready')
+    expect(viewport.textContent).toContain('pipeline output')
     expect(viewport.querySelector('.active-match code')?.textContent).toContain('sample failed')
 
     await act(async () => MockWebSocket.instances.at(-1)?.emitMessage({
       type: 'build:log',
-      payload: { timestamp: '10:00:02', stage: 'Watch', line: '{"level":"info","msg":"sample live"}' },
+      payload: { timestamp: '10:00:03', stage: 'Watch', line: '{"level":"info","msg":"sample live"}' },
     }))
     await waitForLogBatch()
     expect(viewport.textContent).not.toContain('sample live')

@@ -668,13 +668,10 @@
     "targetServers": "目标服号：",
     "logLevels": {
       "label": "日志级别",
-      "trace": "TRACE",
       "debug": "DEBUG",
       "info": "INFO",
       "warn": "WARN",
-      "error": "ERROR",
-      "fatal": "FATAL",
-      "unclassified": "未分级"
+      "error": "ERROR"
     },
     "noMatchingLogLines": "没有符合当前筛选条件的日志。",
     "title": "构建历史",

@@ -6,7 +6,7 @@ export function useLogFilter(log: string, format: unknown, query: string, onlyMa
   const logFormat = normalizeLogFormat(format)
   const lines = useMemo(() => parseLogLines(log, logFormat), [log, logFormat])
   const enabledLines = useMemo(() => hiddenLevels.size
-    ? lines.filter(entry => !hiddenLevels.has(entry.level))
+    ? lines.filter(entry => entry.level === undefined || !hiddenLevels.has(entry.level))
     : lines, [hiddenLevels, lines])
   const matchingLines = useMemo(() => query
     ? enabledLines.filter(({ line }) => line.toLowerCase().includes(query))

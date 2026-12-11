@@ -21,6 +21,10 @@ export function sortProjectGroups(groups: ProjectGroup[]): ProjectGroup[] {
   return [...groups].sort((left, right) => left.name.localeCompare(right.name) || left.id - right.id)
 }
 
+export function projectGroupDashboardPath(groupID: number): string {
+  return '/?group=' + groupID
+}
+
 export function projectGroupPath(groups: ProjectGroup[], groupID?: number | null): string {
   if (groupID == null) return ''
   return groups.find(group => group.id === groupID)?.name || ''

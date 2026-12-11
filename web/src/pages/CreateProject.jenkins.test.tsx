@@ -216,7 +216,7 @@ describe('Jenkins New Item flow', () => {
     expect(api.createProjectGroup).toHaveBeenCalledWith({ name: 'game-servers', description: '', color: 'neutral' })
     expect(api.createProject).not.toHaveBeenCalled()
     expect(api.validatePipeline).not.toHaveBeenCalled()
-    expect(container.querySelector('[data-location]')?.textContent).toBe('/projects')
+    expect(container.querySelector('[data-location]')?.textContent).toBe('/')
   })
 
   it('keeps the form available and exposes backend failures', async () => {

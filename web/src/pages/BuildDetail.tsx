@@ -149,7 +149,9 @@ function BuildDetailPage() {
   const [logQuery, setLogQuery] = useState('')
   const [activeLogMatch, setActiveLogMatch] = useState(0)
   const [filterLogMatches, setFilterLogMatches] = useState(false)
-  const [stageRailExpanded, setStageRailExpanded] = useState(() => typeof window === 'undefined' || !window.matchMedia?.('(max-width: 1180px)').matches)
+  const [narrowDesktop, setNarrowDesktop] = useState(() => window.matchMedia?.('(max-width: 1399px)').matches ?? false)
+  const [stageRailPreference, setStageRailPreference] = useState<boolean | null>(null)
+  const stageRailExpanded = stageRailPreference ?? !narrowDesktop
   const requestedStageLogRef = useRef<string | null>(null)
   const stageRail = useMemo(() => stageRailItems(timeline?.steps || []), [timeline?.steps])
 
@@ -255,13 +257,11 @@ function BuildDetailPage() {
 
   useEffect(() => {
     if (!window.matchMedia) return
-    const media = window.matchMedia('(max-width: 1180px)')
-    const collapseForNarrowView = () => {
-      if (media.matches) setStageRailExpanded(false)
-    }
-    collapseForNarrowView()
-    media.addEventListener?.('change', collapseForNarrowView)
-    return () => media.removeEventListener?.('change', collapseForNarrowView)
+    const media = window.matchMedia('(max-width: 1399px)')
+    const updateDesktopWidth = () => setNarrowDesktop(media.matches)
+    updateDesktopWidth()
+    media.addEventListener?.('change', updateDesktopWidth)
+    return () => media.removeEventListener?.('change', updateDesktopWidth)
   }, [])
 
   const setConsoleFollowing = (next: boolean) => {
@@ -509,16 +509,16 @@ function BuildDetailPage() {
         <section className="jenkins-run-section jenkins-console-section" id="console">
           <header className="jenkins-run-section-heading">
             <h2><FileText size={20} />{t('builds.logs')}</h2>
-            <div className="jenkins-console-controls">
-              <label className="jenkins-console-search"><Search size={14} /><input value={logQuery} onChange={event => { const next = event.target.value; setLogQuery(next); if (next.trim()) setConsoleFollowing(false) }} placeholder={t('builds.searchLogs')} aria-label={t('builds.searchLogs')} /><span aria-live="polite">{normalizedLogQuery ? t('builds.matchProgress').replace('{current}', logMatches.length ? String(Math.min(activeLogMatch + 1, logMatches.length)) : '0').replace('{total}', String(logMatches.length)) : ''}</span></label>
-              <button type="button" className="clear-screen" onClick={clearScreenLogs} disabled={!displayedLog} aria-label={t('builds.clearScreenLogs')} title={t('builds.clearScreenLogs')}><Eraser size={14} />{t('builds.clearScreenLogs')}</button>
-              <button type="button" className={`filter-action ${filterLogMatches ? 'selected' : ''}`} onClick={() => setFilterLogMatches(current => !current)} disabled={!normalizedLogQuery} aria-pressed={filterLogMatches} aria-label={t('builds.filterLogMatches')} title={t('builds.filterLogMatches')}><Filter size={14} />{t('builds.filterLogMatches')}</button>
-              {isActive && <button type="button" className={`follow-action ${followConsole ? 'selected' : ''}`} aria-pressed={followConsole} onClick={() => setConsoleFollowing(!followConsole)}>{followConsole ? <Pause size={14} /> : <Play size={14} />}{followConsole ? t('builds.pauseFollow') : t('builds.resumeFollow')}</button>}
-              <button type="button" className={`colorize-action ${colorizeLogs ? 'selected' : ''}`} aria-label={t('builds.colorizeLogs')} title={t('builds.colorizeLogs')} aria-pressed={colorizeLogs} onClick={() => setColorizeLogs(current => { const next = !current; writeLogTonePreference(next); return next })}><Palette size={14} />{t('builds.colorizeLogs')}</button>
-              <button type="button" className="download-action" onClick={() => handleLogDownload('txt')} disabled={downloading !== null} aria-busy={downloading === 'logs-txt'}>{downloading === 'logs-txt' ? <LoaderCircle className="timeline-spinner" size={15} /> : <Download size={15} />}{downloading === 'logs-txt' ? t('builds.downloading') : t('builds.downloadText')}</button>
-              <Link className="open-log-action" to={`/builds/${buildId}/logs`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />{t('builds.openStandaloneLogs')}</Link>
-            </div>
+            <Link className="open-log-action secondary-command" to={`/builds/${buildId}/logs`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />{t('builds.openStandaloneLogs')}</Link>
           </header>
+          <div className="jenkins-console-controls">
+            <label className="jenkins-console-search"><Search size={14} /><input value={logQuery} onChange={event => { const next = event.target.value; setLogQuery(next); if (next.trim()) setConsoleFollowing(false) }} placeholder={t('builds.searchLogs')} aria-label={t('builds.searchLogs')} /><span aria-live="polite">{normalizedLogQuery ? t('builds.matchProgress').replace('{current}', logMatches.length ? String(Math.min(activeLogMatch + 1, logMatches.length)) : '0').replace('{total}', String(logMatches.length)) : ''}</span></label>
+            <button type="button" className="clear-screen" onClick={clearScreenLogs} disabled={!displayedLog} aria-label={t('builds.clearScreenLogs')} title={t('builds.clearScreenLogs')}><Eraser size={14} />{t('builds.clearScreenLogs')}</button>
+            <button type="button" className={`filter-action ${filterLogMatches ? 'selected' : ''}`} onClick={() => setFilterLogMatches(current => !current)} disabled={!normalizedLogQuery} aria-pressed={filterLogMatches} aria-label={t('builds.filterLogMatches')} title={t('builds.filterLogMatches')}><Filter size={14} />{t('builds.filterLogMatches')}</button>
+            {isActive && <button type="button" className={`follow-action ${followConsole ? 'selected' : ''}`} aria-pressed={followConsole} onClick={() => setConsoleFollowing(!followConsole)}>{followConsole ? <Pause size={14} /> : <Play size={14} />}{followConsole ? t('builds.pauseFollow') : t('builds.resumeFollow')}</button>}
+            <button type="button" className={`colorize-action ${colorizeLogs ? 'selected' : ''}`} aria-label={t('builds.colorizeLogs')} title={t('builds.colorizeLogs')} aria-pressed={colorizeLogs} onClick={() => setColorizeLogs(current => { const next = !current; writeLogTonePreference(next); return next })}><Palette size={14} />{t('builds.colorizeLogs')}</button>
+            <button type="button" className="download-action" onClick={() => handleLogDownload('txt')} disabled={downloading !== null} aria-busy={downloading === 'logs-txt'}>{downloading === 'logs-txt' ? <LoaderCircle className="timeline-spinner" size={15} /> : <Download size={15} />}{downloading === 'logs-txt' ? t('builds.downloading') : t('builds.downloadText')}</button>
+          </div>
           <LogLevelFilters hiddenLevels={hiddenLevels} onToggle={level => { toggleLevel(level); setActiveLogMatch(0) }} />
           {logsResp?.truncated && <div className="jenkins-console-retention-warning" role="status">{t('builds.logTruncated').replace('{count}', String(logsResp.retention_characters || 1_000_000))}</div>}
           {logsResp?.window_truncated && <div className="jenkins-console-retention-warning" role="status">{t('builds.logWindowed').replace('{lines}', String(logsResp.window_lines || BUILD_LOG_WINDOW_MAX_LINES)).replace('{characters}', String(logsResp.window_characters || BUILD_LOG_WINDOW_MAX_CHARACTERS))}</div>}
@@ -558,11 +558,10 @@ function BuildDetailPage() {
         </section>
         </div>
       </div>
-    </div>
     {stageRail.length > 0 && <aside className={`build-stage-rail ${stageRailExpanded ? 'is-expanded' : 'is-collapsed'}`} aria-label={t('builds.timeline')}>
       <header>
         {stageRailExpanded && <strong>{progressCopy}</strong>}
-        <button type="button" className="build-stage-rail-toggle" onClick={() => setStageRailExpanded(expanded => !expanded)} aria-expanded={stageRailExpanded} aria-label={stageRailExpanded ? t('builds.collapseStages') : t('builds.expandStages')} title={stageRailExpanded ? t('builds.collapseStages') : t('builds.expandStages')}>
+        <button type="button" className="build-stage-rail-toggle" onClick={() => setStageRailPreference(!stageRailExpanded)} aria-expanded={stageRailExpanded} aria-label={stageRailExpanded ? t('builds.collapseStages') : t('builds.expandStages')} title={stageRailExpanded ? t('builds.collapseStages') : t('builds.expandStages')}>
           {stageRailExpanded ? <PanelRightClose size={17} /> : <PanelRightOpen size={17} />}
         </button>
       </header>
@@ -579,6 +578,7 @@ function BuildDetailPage() {
         })}
       </ol>}
     </aside>}
+    </div>
     </section>
     {replayOpen && <ReplayBuildDialog
       target={{ id: buildId, number: build.number, projectId: build.project_id, projectName, branch: build.branch, parameters: build.parameters }}

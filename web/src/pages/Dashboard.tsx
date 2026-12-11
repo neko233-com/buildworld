@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ArrowDown, ArrowUp, Folder, GripVertical, HardDrive, LoaderCircle, MoreHorizontal, Play, Plus, RefreshCw, Star, Trash2, X } from 'lucide-react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, ArrowDown, ArrowUp, Folder, GripVertical, HardDrive, LoaderCircle, Play, Plus, RefreshCw, Search, Star, Trash2, X } from 'lucide-react'
 import { FiEdit2 } from 'react-icons/fi'
 import { IoLogoGithub } from 'react-icons/io5'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { canEdit } from '../authz'
 import { dialogs } from '../components/AppDialogs'
@@ -15,11 +15,10 @@ import { useI18n } from '../i18n'
 import { buildStatusLabel, buildStatusTone } from '../lib/buildPresentation'
 import { formatDateTime } from '../lib/dateTime'
 import { formatDuration } from '../lib/durationPresentation'
-import { sortProjectGroups, type ProjectGroup } from '../lib/projectGroups'
+import { projectGroupDashboardPath, sortProjectGroups, type ProjectGroup } from '../lib/projectGroups'
 import { useJenkinsBuildFlow } from './projectBuildFlow'
 import { beginProjectDetailNavigation, preloadProjectDetail } from './projectDetailLoader'
 
-const ACTIVE_VIEW_KEY = 'buildworld.jenkins.active-view'
 const ACTIVE_BUILD_STATUSES = new Set(['running', 'pending', 'pending_approval', 'queued'])
 const ACTIVE_REFRESH_INTERVAL_MS = 2_000
 const IDLE_REFRESH_INTERVAL_MS = 15_000
@@ -29,11 +28,6 @@ type GroupContextMenu = {
   group: ProjectGroup
   x: number
   y: number
-}
-
-function initialActiveView() {
-  if (typeof localStorage === 'undefined') return 'all'
-  return localStorage.getItem(ACTIVE_VIEW_KEY) || 'all'
 }
 
 function BuildReference({ build, emptyLabel }: { build?: any; emptyLabel: string }) {
@@ -124,7 +118,12 @@ export default function Dashboard() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const editable = canEdit()
-  const [activeView, setActiveView] = useState(initialActiveView)
+  const [searchParams] = useSearchParams()
+  const groupParam = searchParams.get('group')
+  const favoritesView = groupParam === null && searchParams.get('view') === 'favorites'
+  const [searchInput, setSearchInput] = useState('')
+  const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const search = useDeferredValue(searchInput.trim().toLowerCase())
   const [projectOrder, setProjectOrder] = useState<number[]>([])
   const [draggingID, setDraggingID] = useState<number | null>(null)
   const [reordering, setReordering] = useState(false)
@@ -160,11 +159,9 @@ export default function Dashboard() {
   }, [projectData, reordering])
 
   useEffect(() => {
-    if (!groupData || activeView === 'all' || activeView === 'favorites') return
-    if (groupData.some(group => `group-${group.id}` === activeView)) return
-    setActiveView('all')
-    localStorage.setItem(ACTIVE_VIEW_KEY, 'all')
-  }, [activeView, groupData])
+    if (groupParam === null || !groupData || groupData.some(group => String(group.id) === groupParam)) return
+    navigate('/', { replace: true })
+  }, [groupData, groupParam, navigate])
 
   useEffect(() => {
     if (!groupContextMenu) return
@@ -195,15 +192,26 @@ export default function Dashboard() {
   const overviewsByProject = useMemo(() => new Map((overviews || []).map(overview => [overview.project_id, overview])), [overviews])
 
   const views = [
-    { id: 'all', label: t('common.all'), group: undefined, favorite: false, matches: () => true },
-    { id: 'favorites', label: t('dashboard.favorites'), group: undefined, favorite: true, matches: (project: any) => Boolean(project.favorite) },
-    ...groups.map(group => ({ id: `group-${group.id}`, label: group.name, group, favorite: false, matches: (project: any) => project.group_id === group.id })),
+    { path: '/', label: t('common.all'), group: undefined, favorite: false },
+    { path: '/?view=favorites', label: t('dashboard.favorites'), group: undefined, favorite: true },
+    ...groups.map(group => ({ path: projectGroupDashboardPath(group.id), label: group.name, group, favorite: false })),
   ]
-  const selectedView = views.find(view => view.id === activeView) || views[0]
+  const selectedPath = groupParam !== null ? '/?group=' + groupParam : favoritesView ? '/?view=favorites' : '/'
+  const tags = useMemo(() => [...new Map<string, string>(projects.flatMap(project =>
+    (project.tags || []).map((tag: string): [string, string] => [tag.toLowerCase(), tag]),
+  )).entries()].sort(([, left], [, right]) => left.localeCompare(right)), [projects])
+  const searchTokens = search ? search.split(/\s+/) : []
   const orderIndex = new Map(projectOrder.map((id, index) => [id, index]))
-  const visibleProjects = projects
-    .filter(selectedView.matches)
-    .sort((left: any, right: any) => (orderIndex.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(right.id) ?? Number.MAX_SAFE_INTEGER))
+  const visibleProjects = projects.filter(project => {
+    if (groupParam !== null && String(project.group_id) !== groupParam) return false
+    if (favoritesView && !project.favorite) return false
+    const projectTags: string[] = project.tags || []
+    if (selectedTags.some(tag => !projectTags.some(value => value.toLowerCase() === tag))) return false
+    if (!searchTokens.length) return true
+    const searchable = [project.id, project.name, project.description, project.repo_type,
+      project.repo_url, project.default_branch, ...projectTags].join(' ').toLowerCase()
+    return searchTokens.every(token => searchable.includes(token))
+  }).sort((left, right) => (orderIndex.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(right.id) ?? Number.MAX_SAFE_INTEGER))
 
   const toggleFavorite = async (project: any) => {
     const flag = 'favorite' as const
@@ -304,8 +312,7 @@ export default function Dashboard() {
     setDeletingGroup(group.id)
     try {
       await api.deleteProjectGroup(group.id, deleteGroupProjects)
-      setActiveView('all')
-      localStorage.setItem(ACTIVE_VIEW_KEY, 'all')
+      if (groupParam === String(group.id)) navigate('/', { replace: true })
       setGroupPendingDeletion(null)
       dialogs.notify(t(deleteGroupProjects ? 'projectGroups.deletedWithProjects' : 'projectGroups.deleted'), 'success')
       await reload()
@@ -326,9 +333,12 @@ export default function Dashboard() {
       {overviewsError && <div className="build-history-inline-error" role="alert"><span>{overviewsError}</span><button type="button" onClick={reloadOverviews}>{t('common.retry')}</button></div>}
       <div className="jenkins-home-toolbar">
         <nav className="jenkins-view-tabs" aria-label={t('nav.dashboard')}>
-          {views.map(view => <button key={view.id} type="button" className={[view.id === selectedView.id && 'active', view.favorite && 'jenkins-view-favorites'].filter(Boolean).join(' ')} aria-pressed={view.id === selectedView.id} aria-haspopup={view.group && editable ? 'menu' : undefined} onClick={() => {
-            setActiveView(view.id)
-            localStorage.setItem(ACTIVE_VIEW_KEY, view.id)
+          {views.map(view => <button key={view.path} type="button" className={[view.path === selectedPath && 'active', view.favorite && 'jenkins-view-favorites'].filter(Boolean).join(' ')} aria-pressed={view.path === selectedPath} aria-haspopup={view.group && editable ? 'menu' : undefined} onClick={() => {
+            if (view.path === '/') {
+              setSearchInput('')
+              setSelectedTags([])
+            }
+            navigate(view.path)
           }} onContextMenu={event => {
             if (!editable || !view.group) return
             event.preventDefault()
@@ -343,6 +353,21 @@ export default function Dashboard() {
           }}>{view.favorite && <Star size={12} fill="currentColor" aria-hidden="true" />}{view.label}</button>)}
           {editable && <button type="button" className="jenkins-view-add" aria-label={t('projectGroups.newGroup')} title={t('projectGroups.newGroup')} onClick={() => { setGroupToEdit(null); setGroupsOpen(true) }}><Plus size={15} /></button>}
         </nav>
+        <div className="jenkins-project-filters">
+          {tags.length > 0 && <details className="jenkins-project-tag-filters">
+            <summary>{t('projects.filterTags')}{selectedTags.length ? ' (' + selectedTags.length + ')' : ''}</summary>
+            <div className="project-tag-filter">
+              {tags.map(([key, tag]) => <button key={key} type="button" className={selectedTags.includes(key) ? 'active' : ''} aria-pressed={selectedTags.includes(key)} onClick={() => {
+                setSelectedTags(current => current.includes(key) ? current.filter(value => value !== key) : [...current, key])
+              }}>{tag}</button>)}
+              {selectedTags.length > 0 && <button type="button" aria-label={t('projects.clearTagFilters')} onClick={() => setSelectedTags([])}><X size={14} /></button>}
+            </div>
+          </details>}
+          <label className="project-list-search">
+            <Search size={15} aria-hidden="true" />
+            <input type="search" value={searchInput} onChange={event => setSearchInput(event.target.value)} aria-label={t('projects.searchPlaceholder')} placeholder={t('projects.searchPlaceholder')} />
+          </label>
+        </div>
       </div>
 
       {!projectData && (loading || error) ? <PageState error={error} onRetry={reloadProjects} /> : <div className="jenkins-job-table-wrap" aria-busy={!overviews && !overviewsError}>
@@ -358,7 +383,7 @@ export default function Dashboard() {
             <th>{t('projects.actions')}</th>
           </tr></thead>
           <tbody>
-            {!visibleProjects.length && <tr><td className="jenkins-job-empty" colSpan={8}><Folder size={20} /><span>{t('common.noData')}</span></td></tr>}
+            {!visibleProjects.length && <tr><td className="jenkins-job-empty" colSpan={8}><Folder size={20} /><span>{t(search ? 'projects.noSearchMatches' : selectedTags.length ? 'projects.noTagMatches' : 'common.noData')}</span></td></tr>}
             {visibleProjects.map((project: any, projectIndex) => {
               const overview = overviewsByProject.get(project.id)
               const latest = overview?.latest
@@ -413,9 +438,6 @@ export default function Dashboard() {
         </table>
       </div>}
 
-      <footer className="jenkins-table-footer">
-        <Link to="/projects" className="jenkins-more" aria-label={t('nav.projects')} title={t('nav.projects')}><MoreHorizontal size={18} /></Link>
-      </footer>
       <ProjectFooter />
     </div>
     {groupContextMenu && <div ref={groupMenuRef} className="jenkins-group-context-menu" role="menu" onKeyDown={event => {

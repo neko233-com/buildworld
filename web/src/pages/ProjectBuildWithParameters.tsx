@@ -65,7 +65,7 @@ function ProjectBuildWithParametersPage() {
     }
   }, [projectID, request, t, validProjectID])
 
-  if (!validProjectID) return <Navigate to="/projects" replace />
+  if (!validProjectID) return <Navigate to="/" replace />
 
   const breadcrumbs = project
     ? [{ label: project.name, to: `/projects/${project.id}` }, { label: t('builds.buildWithParameters') }]

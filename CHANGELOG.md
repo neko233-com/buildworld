@@ -6,6 +6,16 @@ All notable BuildWorld changes are recorded here. The project follows
 
 ## [Unreleased]
 
+## [1.17.13] - 2026-12-11
+
+### Added
+
+- Toggle DEBUG, INFO, WARN, and ERROR in build logs and the standalone log viewer. Set each project's log format to plain text or JSON lines.
+
+### Changed
+
+- Use the homepage as the project list. Project breadcrumbs open the matching dashboard group, and the dashboard supports searching by project name, ID, repository, branch, or tag.
+
 ## [1.17.12] - 2026-12-09
 
 ### Fixed

@@ -82,7 +82,7 @@ export default function CreateProject() {
     try {
       if (itemType === 'folder') {
         await api.createProjectGroup({ name: trimmedName, description: '', color: 'neutral' })
-        navigate('/projects')
+        navigate('/')
         return
       }
 

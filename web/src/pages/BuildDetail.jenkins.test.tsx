@@ -213,9 +213,10 @@ describe('BuildDetail Jenkins Run layout', () => {
     expect(document.querySelector('textarea[readonly]')).toBeNull()
   })
 
-  it('reserves space for the fixed stage rail instead of covering log content', () => {
-    expect(buildDetailStyles).toMatch(/\.jenkins-run-page\.has-expanded-stage-rail\s*\{[\s\S]*?padding-right:\s*calc\(var\(--run-stage-rail-width\)/)
-    expect(buildDetailStyles).toMatch(/\.jenkins-run-page\.has-collapsed-stage-rail\s*\{[\s\S]*?padding-right:\s*calc\(38px/)
+  it('uses a full-width grid and reserves a column for the stage rail', () => {
+    expect(buildDetailStyles).toMatch(/\.app-main:has\(\.jenkins-run-page\)\s*\{\s*max-width:\s*none;/)
+    expect(buildDetailStyles).toMatch(/\.has-expanded-stage-rail .jenkins-run-layout\s*\{\s*grid-template-columns:\s*var\(--run-side-panel-width\) minmax\(0, 1fr\) var\(--run-stage-rail-width\)/)
+    expect(buildDetailStyles).toMatch(/\.has-collapsed-stage-rail .jenkins-run-layout\s*\{\s*grid-template-columns:\s*var\(--run-side-panel-width\) minmax\(0, 1fr\) 38px/)
   })
 
   it('keeps Jenkins-visible loading feedback while a build is running', async () => {

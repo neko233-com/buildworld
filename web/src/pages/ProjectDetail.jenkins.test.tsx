@@ -91,7 +91,7 @@ describe('ProjectDetail Jenkins Job status', () => {
     await act(async () => {
       root.render(<MemoryRouter initialEntries={['/projects/7']}><Routes>
         <Route path="/projects/:id" element={<><ProjectDetail /><LocationProbe /></>} />
-        <Route path="/projects" element={<LocationProbe />} />
+        <Route path="/" element={<LocationProbe />} />
         <Route path="/projects/:id/configure" element={<LocationProbe />} />
         <Route path="/projects/:id/build" element={<LocationProbe />} />
         <Route path="/builds/:id" element={<LocationProbe />} />
@@ -282,7 +282,7 @@ describe('ProjectDetail Jenkins Job status', () => {
     await act(async () => button('Delete Jenkinsfile Pipeline').click())
     expect(dialogs.confirm).toHaveBeenLastCalledWith(expect.stringContaining('Weather'), expect.any(Object))
     expect(api.deleteProject).toHaveBeenCalledWith(7)
-    expect(container.querySelector('output[aria-label="location"]')?.textContent).toBe('/projects')
+    expect(container.querySelector('output[aria-label="location"]')?.textContent).toBe('/')
   })
 
   it('renames, moves, and toggles the job with complete update payloads', async () => {

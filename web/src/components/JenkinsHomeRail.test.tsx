@@ -101,7 +101,7 @@ describe('JenkinsHomeRail', () => {
     expect(container.querySelector('a[href="/projects/new"]')).toBeNull()
     expect(container.querySelector('a[href="/templates"]')).not.toBeNull()
     expect(container.querySelector('a[href="/settings"]')).toBeNull()
-    for (const href of ['/builds', '/templates', '/projects', '/vcs-roots', '/build-queue']) {
+    for (const href of ['/builds', '/templates', '/vcs-roots', '/build-queue']) {
       expect(container.querySelector(`a[href="${href}"]`)).not.toBeNull()
     }
     expect(container.querySelector('a[href="/agents"]')).toBeNull()
@@ -110,7 +110,6 @@ describe('JenkinsHomeRail', () => {
     expect(Array.from(container.querySelectorAll<HTMLAnchorElement>('.jenkins-rail-links a')).map(link => link.getAttribute('href'))).toEqual([
       '/builds',
       '/templates',
-      '/projects',
       '/vcs-roots',
       '/api-tokens',
     ])

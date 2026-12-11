@@ -21,7 +21,7 @@ import { useI18n } from '../i18n'
 import { buildStatusLabel, buildStatusTone } from '../lib/buildPresentation'
 import { formatDate, formatDateTime } from '../lib/dateTime'
 import { formatDuration } from '../lib/durationPresentation'
-import { projectGroupPath } from '../lib/projectGroups'
+import { projectGroupDashboardPath, projectGroupPath } from '../lib/projectGroups'
 import ProjectJobActions from './ProjectJobActions'
 import { useJenkinsBuildFlow } from './projectBuildFlow'
 import { loadProjectDetail } from './projectDetailLoader'
@@ -92,7 +92,7 @@ function ProjectDetailPage() {
 
   useVisiblePolling(pollBuilds, validProjectId ? (hasActiveBuild ? 2_000 : 15_000) : null)
 
-  if (!validProjectId) return <Navigate to="/projects" replace />
+  if (!validProjectId) return <Navigate to="/" replace />
   if (loading) return <PageState />
   if (error) return <PageState error={error} onRetry={reload} />
   if (!project) return null
@@ -107,7 +107,8 @@ function ProjectDetailPage() {
   const statusLabel = projectEnabled
     ? latest ? buildStatusLabel(t, latest.status) : t('projectDetail.noBuildsYet')
     : t('common.disabled')
-  const groupName = projectGroupPath(projectGroups || [], project.group_id) || t('projectGroups.ungrouped')
+  const groupName = projectGroupPath(projectGroups || [], project.group_id)
+  const groupBreadcrumb = groupName ? [{ label: groupName, to: projectGroupDashboardPath(project.group_id) }] : []
 
   const handleBuildNow = async () => {
     setBuilding(true)
@@ -125,7 +126,7 @@ function ProjectDetailPage() {
     setDeleting(true)
     try {
       await api.deleteProject(projectId)
-      navigate('/projects')
+      navigate('/')
     } catch (reason: any) {
       dialogs.notify(reason.message || t('projectDetail.deleteFailed'))
       setDeleting(false)
@@ -172,7 +173,7 @@ function ProjectDetailPage() {
     : <li><span>{label}</span><small>{t('projectDetail.none')}</small></li>
 
   return <section className="jenkins-job-page">
-    <JenkinsHeaderBreadcrumb ariaLabel={t('projectDetail.breadcrumb')} breadcrumbs={[{ label: groupName, to: '/projects' }, { label: project.name }]} />
+    <JenkinsHeaderBreadcrumb ariaLabel={t('projectDetail.breadcrumb')} breadcrumbs={[...groupBreadcrumb, { label: project.name }]} />
 
     <div className="jenkins-job-layout">
       <aside className="jenkins-job-sidebar" aria-label={t('projectDetail.jobActions')}>
@@ -222,7 +223,7 @@ function ProjectDetailPage() {
           <div><h1>{project.name}</h1><p>{statusLabel}</p></div>
           {editable && <Link className="secondary-command" to={`/projects/${projectId}/configure#jenkins-configure-general`}><Pencil size={14} />{t('projectDetail.editDescription')}</Link>}
         </header>
-        <p className="jenkins-job-full-name">{t('projectDetail.fullProjectName').replace('{group}', groupName).replace('{project}', project.name)}</p>
+        <p className="jenkins-job-full-name">{t('projectDetail.fullProjectName').replace('{group}', groupName || t('projectGroups.ungrouped')).replace('{project}', project.name)}</p>
         <p className="jenkins-job-description">{project.description || t('projectDetail.noDescription')}</p>
 
         <ProjectReleaseTargets projectId={projectId} refreshKey={buildList.filter(build => activeStatuses.has(build.status) || build.finished_at).map(build => `${build.id}:${build.status}`).join('|')} />
@@ -242,7 +243,7 @@ function ProjectDetailPage() {
         <section className="jenkins-job-source">
           <h2>{t('projectDetail.repository')}</h2>
           {project.repo_url ? <a href={project.repo_url} target="_blank" rel="noreferrer">{project.repo_url}</a> : <span>{t('projectDetail.none')}</span>}
-          <dl><div><dt>{t('builds.branch')}</dt><dd>{project.default_branch || '-'}</dd></div><div><dt>{t('projectGroups.title')}</dt><dd>{groupName}</dd></div></dl>
+          <dl><div><dt>{t('builds.branch')}</dt><dd>{project.default_branch || '-'}</dd></div><div><dt>{t('projectGroups.title')}</dt><dd>{groupName || t('projectGroups.ungrouped')}</dd></div></dl>
           <div className="jenkins-job-http-trigger">
             <h3>{t('projectDetail.httpTriggerAPI')}</h3>
             {project.http_trigger_enabled && project.http_trigger_url ? <div className="jenkins-job-http-trigger-url"><code>POST</code><input id="jenkins-job-http-trigger-url" readOnly value={project.http_trigger_url} aria-label={t('projectDetail.httpTriggerURL')} /><button type="button" onClick={() => void copyHTTPTriggerURL()}><Copy size={14} aria-hidden="true" />{t('common.copy')}</button></div> : <span>{project.http_trigger_enabled ? t('common.enabled') : t('projectDetail.httpTriggerDisabled')}</span>}

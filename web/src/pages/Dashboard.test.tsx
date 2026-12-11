@@ -86,7 +86,8 @@ const groups = [
 ]
 
 function LocationProbe() {
-  return <output aria-label="current-location">{useLocation().pathname}</output>
+  const location = useLocation()
+  return <output aria-label="current-location">{location.pathname + location.search}</output>
 }
 
 function ChineseLocale({ children }: { children: ReactNode }) {
@@ -161,10 +162,10 @@ describe('Dashboard Jenkins job view', () => {
     actEnvironment.IS_REACT_ACT_ENVIRONMENT = false
   })
 
-  async function renderDashboard() {
+  async function renderDashboard(path = '/') {
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={['/']}>
+        <MemoryRouter initialEntries={[path]}>
           <ChineseLocale>
             <Dashboard />
             <LocationProbe />
@@ -348,6 +349,24 @@ describe('Dashboard Jenkins job view', () => {
     expect(container.querySelector('button[aria-label="加入快速访问 Alpha"]')).toBeNull()
   })
 
+  it('opens a group from its URL and resets to the complete list from All', async () => {
+    localStorage.setItem('buildworld.jenkins.active-view', 'group-10')
+    await renderDashboard('/?group=20')
+    expect(visibleProjectNames()).toEqual(['Zulu', 'Alpha'])
+
+    const search = container.querySelector<HTMLInputElement>('input[type="search"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'account develop')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(visibleProjectNames()).toEqual(['Alpha'])
+
+    await act(async () => buttonNamed('全部').click())
+    expect(container.querySelector('output[aria-label="current-location"]')?.textContent).toBe('/')
+    expect(visibleProjectNames()).toEqual(['Zulu', 'Alpha', 'Beta'])
+    expect(container.querySelector('a[href="/projects"]')).toBeNull()
+  })
+
   it('supports keyboard menu navigation and restores focus on Escape', async () => {
     await renderDashboard()
     const tab = buttonNamed('服务端')
@@ -388,7 +407,7 @@ describe('Dashboard Jenkins job view', () => {
     })
     await act(async () => document.querySelector<HTMLFormElement>('.project-group-editor')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
     expect(api.updateProjectGroup).toHaveBeenCalledWith(20, expect.objectContaining({ name: '服务器 Go', color: expect.any(String), description: expect.any(String) }))
-    expect(localStorage.getItem('buildworld.jenkins.active-view')).toBe('group-20')
+    expect(container.querySelector('output[aria-label="current-location"]')?.textContent).toBe('/?group=20')
     expect(document.querySelector('.project-groups-dialog')).toBeNull()
   })
 
@@ -414,7 +433,7 @@ describe('Dashboard Jenkins job view', () => {
     await act(async () => confirmDelete?.click())
 
     expect(deleteProjectGroup).toHaveBeenCalledWith(20, true)
-    expect(localStorage.getItem('buildworld.jenkins.active-view')).toBe('all')
+    expect(container.querySelector('output[aria-label="current-location"]')?.textContent).toBe('/')
   })
 
   it('keeps build action busy while validating and triggering, then opens the queued build', async () => {

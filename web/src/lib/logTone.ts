@@ -1,29 +1,28 @@
 import { buildLogMessage } from './buildTimeline'
 
 export type LogFormat = 'text' | 'json'
-export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'unclassified'] as const
+export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const
 export type LogLevel = typeof LOG_LEVELS[number]
 type LogTone = 'error' | 'warning' | 'info'
 
 export type LogLine = {
   line: string
   index: number
-  level: LogLevel
+  level: LogLevel | undefined
   tone: LogTone
 }
 
 export const LOG_TONE_STORAGE_KEY = 'buildworld.logs.colorize'
 
 const levelAliases: ReadonlyMap<string, LogLevel> = new Map([
-  ['trace', 'trace'],
-  ['debug', 'debug'],
+  ['trace', 'debug'], ['debug', 'debug'],
   ['info', 'info'], ['information', 'info'],
   ['warn', 'warn'], ['warning', 'warn'],
   ['error', 'error'], ['err', 'error'], ['erro', 'error'],
-  ['fatal', 'fatal'], ['critical', 'fatal'], ['panic', 'fatal'],
+  ['fatal', 'error'], ['critical', 'error'], ['panic', 'error'],
 ])
 const numericLevels: ReadonlyMap<number, LogLevel> = new Map([
-  [10, 'trace'], [20, 'debug'], [30, 'info'], [40, 'warn'], [50, 'error'], [60, 'fatal'],
+  [10, 'debug'], [20, 'debug'], [30, 'info'], [40, 'warn'], [50, 'error'], [60, 'error'],
 ])
 
 export function normalizeLogFormat(value: unknown): LogFormat {
@@ -35,11 +34,11 @@ function normalizeLogLevel(value: unknown): LogLevel | undefined {
   if (typeof value === 'number') return numericLevels.get(value)
 }
 
-function jsonLogLevel(message: string): LogLevel | undefined {
+function jsonLogLevel(message: string): LogLevel | null | undefined {
   if (!message.startsWith('{')) return
   try {
     const { level, severity } = JSON.parse(message)
-    return normalizeLogLevel(level) ?? normalizeLogLevel(severity) ?? 'unclassified'
+    return normalizeLogLevel(level) ?? normalizeLogLevel(severity) ?? null
   } catch {
     return
   }
@@ -77,7 +76,7 @@ function isStackFrame(line: string): boolean {
 export function parseLogLines(log: string, format: LogFormat): LogLine[] {
   if (!log) return []
   let errorStack = false
-  let previousLevel: LogLevel = 'unclassified'
+  let previousLevel: LogLevel | undefined
   let previousTone: LogTone = 'info'
 
   return log.split(/\r?\n/).map((raw, index) => {
@@ -86,10 +85,10 @@ export function parseLogLines(log: string, format: LogFormat): LogLine[] {
     // eslint-disable-next-line no-control-regex
     const message = line.replace(/\x1b\[[0-9;]*m/g, '').trimStart()
     const jsonLevel = format === 'json' ? jsonLogLevel(message) : undefined
-    let level = jsonLevel ?? textLogLevel(message) ?? 'unclassified'
-    let tone = level === 'error' || level === 'fatal' ? 'error'
+    let level = jsonLevel === undefined ? textLogLevel(message) : jsonLevel ?? undefined
+    let tone = level === 'error' ? 'error'
       : level === 'warn' ? 'warning'
-      : level === 'unclassified' && !jsonLevel ? logTone(line) : 'info'
+      : level === undefined && jsonLevel === undefined ? logTone(line) : 'info'
 
     if ((previousTone === 'error' && isStackTraceHeader(raw)) || (errorStack && isStackFrame(raw))) {
       errorStack = true

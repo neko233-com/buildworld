@@ -20,7 +20,7 @@ import { useI18n } from '../i18n'
 import { buildStatusLabel, buildStatusTone } from '../lib/buildPresentation'
 import { formatDateTime } from '../lib/dateTime'
 import { formatDuration } from '../lib/durationPresentation'
-import { projectGroupPath } from '../lib/projectGroups'
+import { projectGroupDashboardPath, projectGroupPath } from '../lib/projectGroups'
 import './ProjectChanges.css'
 import ProjectJobActions from './ProjectJobActions'
 import { useJenkinsBuildFlow } from './projectBuildFlow'
@@ -96,12 +96,13 @@ function ProjectChangesPage() {
       || build.commit_sha?.toLowerCase().includes(query))
   }, [buildFilter, buildList])
 
-  if (!validProjectId) return <Navigate to="/projects" replace />
+  if (!validProjectId) return <Navigate to="/" replace />
   if (loading) return <PageState />
   if (error) return <PageState error={error} onRetry={reload} />
   if (!project) return null
 
-  const groupName = projectGroupPath(projectGroups || [], project.group_id) || t('projectGroups.ungrouped')
+  const groupName = projectGroupPath(projectGroups || [], project.group_id)
+  const groupBreadcrumb = groupName ? [{ label: groupName, to: projectGroupDashboardPath(project.group_id) }] : []
 
   const handleBuildNow = async () => {
     setBuilding(true)
@@ -122,7 +123,7 @@ function ProjectChangesPage() {
     setDeleting(true)
     try {
       await api.deleteProject(projectId)
-      navigate('/projects')
+      navigate('/')
     } catch (reason: any) {
       dialogs.notify(reason.message || t('projectDetail.deleteFailed'))
       setDeleting(false)
@@ -147,7 +148,7 @@ function ProjectChangesPage() {
 
   return <section className="jenkins-job-page jenkins-changes-page">
     <JenkinsHeaderBreadcrumb ariaLabel={t('projectDetail.breadcrumb')} breadcrumbs={[
-      { label: groupName, to: '/projects' },
+      ...groupBreadcrumb,
       { label: project.name, to: `/projects/${projectId}` },
       { label: t('projectDetail.changes') },
     ]} />

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, Clock3, FileClock, FolderTree, GitBranch, History, Hourglass, LayoutDashboard, LoaderCircle, RotateCw, ServerCog, XCircle } from 'lucide-react'
+import { Activity, ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, Clock3, FileClock, GitBranch, History, Hourglass, LayoutDashboard, LoaderCircle, RotateCw, ServerCog, XCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { api } from '../api'
@@ -85,7 +85,6 @@ export default function BuildQueue() {
         sidepanelLabel={t('buildQueue.title')}
         sidepanel={<nav className="jenkins-context-task-list">
           <Link to="/"><LayoutDashboard size={20} />{t('nav.dashboard')}</Link>
-          <Link to="/projects"><FolderTree size={20} />{t('nav.projects')}</Link>
           <Link to="/builds"><History size={20} />{t('nav.builds')}</Link>
           <Link to="/build-queue" className="active" aria-current="page"><FileClock size={20} />{t('nav.buildQueue')}</Link>
           {DISTRIBUTED_WORKERS_ENABLED && <Link to="/agents"><ServerCog size={20} />{t('nav.agents')}</Link>}

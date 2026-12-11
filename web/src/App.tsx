@@ -17,7 +17,6 @@ import { buildStatusLabel } from './lib/buildPresentation'
 import './jenkins-shell.css'
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
-const Projects = lazy(() => import('./pages/Projects'))
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail'))
 const ProjectConfigure = lazy(() => import('./pages/ProjectConfigure'))
 const ProjectChanges = lazy(() => import('./pages/ProjectChanges'))
@@ -355,8 +354,7 @@ export function Layout() {
   const projectResults = paletteOpen ? projects.filter(project => matches(`${project.name} #${project.id} ${project.description || ''}`)).slice(0, 6) : []
   const buildResults = paletteOpen ? builds.filter(build => matches(`${build.project_name} #${build.number} ${build.status} ${buildStatusLabel(t, build.status)} ${build.branch || ''}`)).slice(0, 6) : []
   const pageCommands = [
-    { label: t('nav.dashboard'), detail: t('shell.navigationDetail'), href: '/', icon: LayoutDashboard },
-    { label: t('shell.projects'), detail: t('shell.projectsDetail'), href: '/projects', icon: Boxes },
+    { label: t('shell.projects'), detail: t('shell.projectsDetail'), href: '/', icon: LayoutDashboard },
     { label: t('nav.buildQueue'), detail: t('shell.buildQueueDetail'), href: '/build-queue', icon: FileClock },
     { label: t('nav.builds'), detail: t('shell.navigationDetail'), href: '/builds', icon: Activity },
     { label: t('nav.templates'), detail: t('shell.navigationDetail'), href: '/templates', icon: BookTemplate },
@@ -469,7 +467,7 @@ function App() {
           <Route path="/builds/:id/logs" element={<Suspense fallback={<RouteLoading />}><BuildLogViewer /></Suspense>} />
           <Route element={<Layout />}>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/projects" element={<Projects />} />
+            <Route path="/projects" element={<Navigate to="/" replace />} />
             <Route path="/projects/new" element={<RoleGate roles={['admin', 'developer']}><CreateProject /></RoleGate>} />
             <Route path="/projects/:id/configure" element={<RoleGate roles={['admin', 'developer']}><ProjectConfigure /></RoleGate>} />
             <Route path="/projects/:id/changes" element={<ProjectChanges />} />

@@ -668,13 +668,10 @@
     "targetServers": "Target servers:",
     "logLevels": {
       "label": "Log levels",
-      "trace": "TRACE",
       "debug": "DEBUG",
       "info": "INFO",
       "warn": "WARN",
-      "error": "ERROR",
-      "fatal": "FATAL",
-      "unclassified": "No level"
+      "error": "ERROR"
     },
     "noMatchingLogLines": "No logs match the current filters.",
     "title": "Build History",

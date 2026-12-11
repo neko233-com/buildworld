@@ -7,9 +7,11 @@ import {
   LoaderCircle,
   Move,
   Pencil,
+  Pin,
   Play,
   Power,
   Settings2,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react'
@@ -23,7 +25,7 @@ import { sortProjectGroups, type ProjectGroup } from '../lib/projectGroups'
 import './ProjectJobActions.css'
 
 type DialogKind = 'rename' | 'move' | 'syntax' | null
-type BusyAction = Exclude<DialogKind, 'syntax' | null> | 'toggle' | null
+type BusyAction = Exclude<DialogKind, 'syntax' | null> | 'toggle' | 'quickAccess' | null
 
 type ProjectJobActionsProps = {
   project: any
@@ -151,6 +153,20 @@ export default function ProjectJobActions({
     }
   }
 
+  const toggleQuickAccess = async () => {
+    setBusyAction('quickAccess')
+    try {
+      const quickAccess = !project.quick_access
+      await api.setProjectFlags(projectId, Boolean(project.favorite), quickAccess)
+      onProjectUpdated({ ...project, quick_access: quickAccess })
+      dialogs.notify(t(quickAccess ? 'projects.quickAccessAdd' : 'projects.quickAccessRemove'), 'success')
+    } catch (reason) {
+      dialogs.notify(reason instanceof Error && reason.message ? reason.message : t('projectDetail.updateFailed'))
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
   const closeDialog = () => setDialog(null)
   const pipelineSourceMode = project.pipeline_source_mode === 'scm' ? 'scm' : 'inline'
   const pipelineSource = pipelineSourceMode === 'scm'
@@ -162,6 +178,8 @@ export default function ProjectJobActions({
       <Link className={activeView === 'status' ? 'active' : undefined} to={`/projects/${projectId}`}><Activity size={16} />{t('projectDetail.status')}</Link>
       <Link className={activeView === 'changes' ? 'active' : undefined} to={`/projects/${projectId}/changes`}><GitCommitHorizontal size={16} />{t('projectDetail.changes')}</Link>
       {editable && <button type="button" onClick={onBuildNow} disabled={building || !projectEnabled || busyAction !== null} aria-busy={building || undefined} title={!projectEnabled ? t('common.disabled') : undefined}>{building ? <LoaderCircle className="timeline-spinner" size={16} /> : <Play size={16} />}{t(building ? 'projects.startingBuild' : 'projectDetail.buildNow')}</button>}
+      {editable && <button type="button" disabled={!projectEnabled || building || deleting || busyAction !== null} onClick={() => navigate('/projects/' + projectId + '/build')}><SlidersHorizontal size={16} />{t('builds.customBuild')}</button>}
+      {editable && <button type="button" disabled={deleting || busyAction !== null} aria-busy={busyAction === 'quickAccess' || undefined} onClick={toggleQuickAccess}>{busyAction === 'quickAccess' ? <LoaderCircle className="timeline-spinner" size={16} /> : <Pin size={16} />}{t(project.quick_access ? 'projects.quickAccessRemove' : 'projects.quickAccessAdd')}</button>}
       {editable && <button type="button" className="danger" onClick={onDelete} disabled={deleting || busyAction !== null} aria-busy={deleting || undefined}>{deleting ? <LoaderCircle className="timeline-spinner" size={16} /> : <Trash2 size={16} />}{t('projectDetail.deletePipeline')}</button>}
       {editable && <Link to={`/projects/${projectId}/configure`}><Settings2 size={16} />{t('projectDetail.configure')}</Link>}
       {editable && <button type="button" onClick={openRename} disabled={busyAction !== null}><Pencil size={16} />{t('projectDetail.rename')}</button>}

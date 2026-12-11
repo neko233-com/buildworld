@@ -93,7 +93,7 @@ describe('ProjectChanges', () => {
     await act(async () => {
       root.render(<MemoryRouter initialEntries={['/projects/7/changes']}><Routes>
         <Route path="/projects/:id/changes" element={<><ProjectChanges /><LocationProbe /></>} />
-        <Route path="/projects" element={<LocationProbe />} />
+        <Route path="/" element={<LocationProbe />} />
         <Route path="/projects/:id/build" element={<LocationProbe />} />
         <Route path="/builds/:id" element={<LocationProbe />} />
       </Routes></MemoryRouter>)

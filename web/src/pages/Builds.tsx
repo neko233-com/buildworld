@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, ChevronLeft, ChevronRight, FileClock, FileText, FolderTree, LayoutDashboard, LoaderCircle, Pin, PinOff, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Activity, ChevronLeft, ChevronRight, FileClock, FileText, LayoutDashboard, LoaderCircle, Pin, PinOff, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { api } from '../api'
@@ -97,7 +97,6 @@ export default function Builds() {
       sidepanelLabel={t('builds.title')}
       sidepanel={<nav className="jenkins-context-task-list">
         <Link to="/"><LayoutDashboard size={20} />{t('nav.dashboard')}</Link>
-        <Link to="/projects"><FolderTree size={20} />{t('nav.projects')}</Link>
         <Link to="/build-queue"><FileClock size={20} />{t('nav.buildQueue')}</Link>
         <Link to="/builds" className="active" aria-current="page"><Activity size={20} />{t('nav.builds')}</Link>
         {filterCount > 0 && <button type="button" onClick={() => { setQueryDraft(''); setBranchDraft(''); setSearchParams({}) }}><X size={20} />{t('builds.clearFilters')}</button>}

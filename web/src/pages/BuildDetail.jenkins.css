@@ -1,13 +1,13 @@
 [data-skin="jenkins"] .app-main:has(.jenkins-run-page) {
+  max-width: none;
   padding: 0;
   background: #fefefe;
 }
 
 [data-skin="jenkins"] .jenkins-run-page {
-  --run-section-padding: 26px;
-  --run-side-panel-width: 280px;
-  --run-stage-rail-width: 310px;
-  --run-stage-rail-inset: 20px;
+  --run-section-padding: clamp(16px, 1.3vw, 30px);
+  --run-side-panel-width: clamp(230px, 15vw, 340px);
+  --run-stage-rail-width: clamp(246px, 14vw, 336px);
   --run-border: color-mix(in srgb, #4d545d 17.5%, #fff);
   --run-border-subtle: color-mix(in srgb, #20262d 3.5%, transparent);
   --run-muted-surface: hsl(240 20% 96.5%);
@@ -23,12 +23,12 @@
   line-height: 1.5;
 }
 
-[data-skin="jenkins"] .jenkins-run-page.has-expanded-stage-rail {
-  padding-right: calc(var(--run-stage-rail-width) + var(--run-stage-rail-inset) + 4px);
+[data-skin="jenkins"] .has-expanded-stage-rail .jenkins-run-layout {
+  grid-template-columns: var(--run-side-panel-width) minmax(0, 1fr) var(--run-stage-rail-width);
 }
 
-[data-skin="jenkins"] .jenkins-run-page.has-collapsed-stage-rail {
-  padding-right: calc(38px + var(--run-stage-rail-inset) + 4px);
+[data-skin="jenkins"] .has-collapsed-stage-rail .jenkins-run-layout {
+  grid-template-columns: var(--run-side-panel-width) minmax(0, 1fr) 38px;
 }
 
 [data-skin="jenkins"] .jenkins-run-breadcrumb {
@@ -68,18 +68,19 @@
   display: grid;
   grid-template-columns: var(--run-side-panel-width) minmax(0, 1fr);
   align-items: start;
+  gap: var(--run-section-padding);
+  padding: var(--run-section-padding);
 }
 
 [data-skin="jenkins"] .jenkins-run-side-panel {
   align-self: start;
   height: fit-content;
   position: sticky;
-  top: 66px;
+  top: calc(66px + var(--run-section-padding));
   display: flex;
-  max-height: calc(100vh - 66px);
+  max-height: calc(100dvh - 66px - var(--run-section-padding) * 2);
   flex-direction: column;
   gap: 13px;
-  padding: 26px 8px 26px 26px;
   overflow: auto;
 }
 
@@ -164,7 +165,7 @@
 
 [data-skin="jenkins"] .jenkins-run-side-summary dl div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 12px;
   color: var(--run-secondary);
   font-size: 12px;
@@ -178,12 +179,12 @@
 [data-skin="jenkins"] .jenkins-run-side-summary dd {
   color: var(--run-text);
   font-weight: 450;
+  overflow-wrap: anywhere;
   text-align: right;
 }
 
 [data-skin="jenkins"] .jenkins-run-main {
   min-width: 0;
-  padding: 20px var(--run-section-padding) var(--run-section-padding);
 }
 
 [data-skin="jenkins"] .jenkins-run-caption {
@@ -191,7 +192,8 @@
   min-height: 46px;
   align-items: center;
   justify-content: space-between;
-  gap: var(--run-section-padding);
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 14px;
 }
 
@@ -729,11 +731,10 @@
 [data-skin="jenkins"] .jenkins-console-controls {
   display: flex;
   min-width: 0;
-  flex: 1 1 auto;
   align-items: center;
-  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
+  padding: 2px;
 }
 
 [data-skin="jenkins"] .jenkins-console-controls > * {
@@ -743,8 +744,9 @@
 
 [data-skin="jenkins"] .jenkins-console-search {
   display: inline-flex;
-  width: min(260px, 24vw);
-  min-width: 180px;
+  flex: 1 1 240px;
+  min-width: min(190px, 100%);
+  max-width: 380px;
   min-height: 38px;
   align-items: center;
   gap: 7px;
@@ -820,7 +822,7 @@
   background: #edf9ef;
 }
 
-[data-skin="jenkins"] .jenkins-console-controls .open-log-action,
+[data-skin="jenkins"] .jenkins-console-section .open-log-action,
 [data-skin="jenkins"] .jenkins-run-controls .report-action {
   color: #526678;
   border-color: #c2ced7;
@@ -940,25 +942,17 @@
 }
 
 [data-skin="jenkins"] .build-stage-rail {
-  position: fixed;
-  z-index: 6;
-  top: 118px;
-  right: var(--run-stage-rail-inset);
-  bottom: 24px;
+  position: sticky;
+  top: calc(66px + var(--run-section-padding));
   display: flex;
-  width: min(var(--run-stage-rail-width), calc(100vw - 48px));
-  max-height: calc(100dvh - 142px);
+  min-width: 0;
+  max-height: calc(100dvh - 66px - var(--run-section-padding) * 2);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--run-border);
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 8px 28px rgb(35 43 54 / 16%);
-}
-
-[data-skin="jenkins"] .build-stage-rail.is-collapsed {
-  width: 38px;
-  bottom: auto;
 }
 
 [data-skin="jenkins"] .build-stage-rail > header {
@@ -1124,7 +1118,7 @@
 
 @media (max-width: 1050px) {
   [data-skin="jenkins"] .jenkins-run-page {
-    --run-side-panel-width: 250px;
+    --run-side-panel-width: 210px;
   }
 
   [data-skin="jenkins"] .jenkins-run-facts {
@@ -1137,105 +1131,6 @@
 
   [data-skin="jenkins"] .jenkins-run-facts article:nth-child(2n) {
     border-right: 0;
-  }
-}
-
-@media (max-width: 760px) {
-  [data-skin="jenkins"] .jenkins-run-page {
-    --run-section-padding: 20px;
-    --run-stage-rail-inset: 12px;
-    min-height: calc(100vh - 50px);
-  }
-
-  [data-skin="jenkins"] .jenkins-run-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  [data-skin="jenkins"] .jenkins-run-side-panel {
-    position: static;
-    max-height: none;
-    padding: 14px var(--run-section-padding) 0;
-    overflow: visible;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-tasks {
-    flex-direction: row;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-tasks a,
-  [data-skin="jenkins"] .jenkins-run-tasks button {
-    width: auto;
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-side-summary {
-    display: none;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-main {
-    padding-top: 14px;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-caption {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-controls,
-  [data-skin="jenkins"] .jenkins-console-controls {
-    width: 100%;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-description {
-    margin-left: 0;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-tabs {
-    width: 100%;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-facts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  [data-skin="jenkins"] .jenkins-run-facts article {
-    border-right: 0 !important;
-  }
-
-  [data-skin="jenkins"] .jenkins-run-section-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  [data-skin="jenkins"] .jenkins-console-section {
-    height: calc(100dvh - 70px);
-    min-height: calc(100dvh - 70px);
-    max-height: calc(100dvh - 70px);
-  }
-
-  [data-skin="jenkins"] .build-problems-panel > header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  [data-skin="jenkins"] .build-problem-actions {
-    justify-content: flex-start;
-  }
-
-  [data-skin="jenkins"] .build-problem-actions a,
-  [data-skin="jenkins"] .build-problem-actions button {
-    flex: 1 1 auto;
-  }
-
-  [data-skin="jenkins"] .build-problems-state.error {
-    align-items: flex-start;
-    flex-direction: column;
-    text-align: left;
   }
 }
 

@@ -37,7 +37,7 @@ describe('logTone', () => {
 
     const entries = parseLogLines(lines.join('\n'), 'text')
     expect(entries.map(entry => entry.tone)).toEqual(['error', 'error', 'error', 'error', 'error', 'info'])
-    expect(entries.map(entry => entry.level)).toEqual(['error', 'error', 'error', 'error', 'error', 'unclassified'])
+    expect(entries.map(entry => entry.level)).toEqual(['error', 'error', 'error', 'error', 'error', undefined])
   })
 
   it('reads application levels from the declared format and keeps unclassified output', () => {
@@ -51,10 +51,18 @@ describe('logTone', () => {
     ].join('\n')
 
     expect(parseLogLines(lines, normalizeLogFormat(undefined)).map(entry => entry.level))
-      .toEqual(['warn', 'info', 'unclassified', 'unclassified', 'unclassified', 'unclassified'])
+      .toEqual(['warn', 'info', undefined, undefined, undefined, undefined])
     const json = parseLogLines(lines, 'json')
-    expect(json.map(entry => entry.level)).toEqual(['warn', 'info', 'debug', 'error', 'unclassified', 'unclassified'])
+    expect(json.map(entry => entry.level)).toEqual(['warn', 'info', 'debug', 'error', undefined, undefined])
     expect(json[2].line).toBe('{"level":20,"msg":"a warning is mentioned"}')
     expect(json[4].tone).toBe('info')
+  })
+
+  it('maps trace and fatal output to the four supported levels', () => {
+    const text = ['[TRACE] detail', 'FATAL: stopped', 'level=critical msg=failed'].join('\n')
+    const json = ['{"level":10}', '{"level":60}', '{"severity":"panic"}'].join('\n')
+
+    expect(parseLogLines(text, 'text').map(entry => entry.level)).toEqual(['debug', 'error', 'error'])
+    expect(parseLogLines(json, 'json').map(entry => entry.level)).toEqual(['debug', 'error', 'error'])
   })
 })
