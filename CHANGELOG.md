@@ -6,6 +6,12 @@ All notable BuildWorld changes are recorded here. The project follows
 
 ## [Unreleased]
 
+## [1.17.14] - 2026-12-11
+
+### Added
+
+- Browse up to 100,000 build log lines through backwards pagination and virtualized rendering. Administrators can configure the per-view line limit and download the retained log.
+
 ## [1.17.13] - 2026-12-11
 
 ### Added
