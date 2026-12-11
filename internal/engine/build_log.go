@@ -54,19 +54,18 @@ func (m *BuildLogManager) DownloadLogs(buildID int64, format string) ([]byte, st
 // DownloadLogsWithRetention also reports whether durable history was trimmed.
 // Both text and JSON downloads retain an explicit marker in their content.
 func (m *BuildLogManager) DownloadLogsWithRetention(buildID int64, format string) ([]byte, string, bool) {
-	build, err := m.store.GetBuild(buildID)
+	log, truncated, err := m.store.GetRetainedBuildLog(buildID)
 	if err != nil {
 		return nil, "", false
 	}
 	filename := fmt.Sprintf("build-%d-logs.%s", buildID, format)
-	truncated := store.IsBuildLogTruncated(build.Log)
 	switch strings.ToLower(format) {
 	case "json":
-		entries := parseLogEntries(build.Log)
+		entries := parseLogEntries(log)
 		data, _ := json.MarshalIndent(entries, "", "  ")
 		return data, filename, truncated
 	default:
-		return []byte(build.Log), filename, truncated
+		return []byte(log), filename, truncated
 	}
 }
 

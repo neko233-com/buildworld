@@ -7,6 +7,7 @@ type LogTone = 'error' | 'warning' | 'info'
 
 export type LogLine = {
   line: string
+  raw: string
   index: number
   level: LogLevel | undefined
   tone: LogTone
@@ -100,7 +101,7 @@ export function parseLogLines(log: string, format: LogFormat): LogLine[] {
 
     previousLevel = level
     previousTone = tone
-    return { line, index, level, tone }
+    return { line, raw, index, level, tone }
   })
 }
 

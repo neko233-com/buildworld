@@ -15,12 +15,12 @@ export interface BuildTimeline {
   steps: BuildTimelineStep[]
 }
 
-export function visibleBuildLog(log = ''): string {
-  return log
+export function visibleBuildLog(log = '', trimTail = true): string {
+  const visible = log
     .split('\n')
     .filter(line => !line.includes('::buildworld:plan ') && !line.includes('::buildworld:release-result '))
     .join('\n')
-    .trimEnd()
+  return trimTail ? visible.trimEnd() : visible
 }
 
 // Remove only the BuildWorld envelope; application timestamps, levels and

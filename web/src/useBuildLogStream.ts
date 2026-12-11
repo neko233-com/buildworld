@@ -8,6 +8,7 @@ type UseBuildLogStreamOptions = {
   buildID: number
   enabled: boolean
   snapshot?: string
+  lineLimit?: number
   reloadSnapshot: () => void
   onBuildStatus: () => void
 }
@@ -29,6 +30,7 @@ export function useBuildLogStream({
   buildID,
   enabled,
   snapshot = '',
+  lineLimit = BROWSER_LIVE_LOG_MAX_LINES,
   reloadSnapshot,
   onBuildStatus,
 }: UseBuildLogStreamOptions) {
@@ -48,19 +50,19 @@ export function useBuildLogStream({
   const appendEntries = useCallback((entries: string) => {
     if (!entries) return
     if (snapshotCursorRef.current !== null) {
-      snapshotCursorRef.current = appendLiveLog(snapshotCursorRef.current, entries, BROWSER_LIVE_LOG_MAX_CHARACTERS, BROWSER_LIVE_LOG_MAX_LINES)
+      snapshotCursorRef.current = appendLiveLog(snapshotCursorRef.current, entries, BROWSER_LIVE_LOG_MAX_CHARACTERS, lineLimit)
     }
-    publishLog(appendLiveLog(logRef.current, entries, BROWSER_LIVE_LOG_MAX_CHARACTERS, BROWSER_LIVE_LOG_MAX_LINES))
-  }, [publishLog])
+    publishLog(appendLiveLog(logRef.current, entries, BROWSER_LIVE_LOG_MAX_CHARACTERS, lineLimit))
+  }, [lineLimit, publishLog])
 
   const clearLog = useCallback(() => {
     const cursor = snapshotCursorRef.current ?? logRef.current
     const pending = takePendingLogRef.current?.() || ''
     snapshotCursorRef.current = pending
-      ? appendLiveLog(cursor, pending, BROWSER_LIVE_LOG_MAX_CHARACTERS, BROWSER_LIVE_LOG_MAX_LINES)
+      ? appendLiveLog(cursor, pending, BROWSER_LIVE_LOG_MAX_CHARACTERS, lineLimit)
       : cursor
     publishLog('')
-  }, [publishLog])
+  }, [lineLimit, publishLog])
 
   useEffect(() => {
     // Reset the browser window before reconciling a different build.
@@ -77,15 +79,15 @@ export function useBuildLogStream({
     if (cursor !== null) {
       const delta = extractLiveLogDelta(cursor, snapshot)
       if (delta === null) return
-      snapshotCursorRef.current = mergeLiveLog(cursor, snapshot, BROWSER_LIVE_LOG_MAX_CHARACTERS, BROWSER_LIVE_LOG_MAX_LINES)
+      snapshotCursorRef.current = mergeLiveLog(cursor, snapshot, BROWSER_LIVE_LOG_MAX_CHARACTERS, lineLimit)
       if (!delta) return
-      publishLog(appendLiveLog(logRef.current, delta, BROWSER_LIVE_LOG_MAX_CHARACTERS, BROWSER_LIVE_LOG_MAX_LINES))
+      publishLog(appendLiveLog(logRef.current, delta, BROWSER_LIVE_LOG_MAX_CHARACTERS, lineLimit))
       return
     }
     if (snapshot !== logRef.current) {
-      publishLog(mergeLiveLog(logRef.current, snapshot, BROWSER_LIVE_LOG_MAX_CHARACTERS, BROWSER_LIVE_LOG_MAX_LINES))
+      publishLog(mergeLiveLog(logRef.current, snapshot, BROWSER_LIVE_LOG_MAX_CHARACTERS, lineLimit))
     }
-  }, [appendEntries, buildID, publishLog, snapshot])
+  }, [appendEntries, buildID, lineLimit, publishLog, snapshot])
 
   useEffect(() => {
     if (!enabled || !Number.isSafeInteger(buildID) || buildID <= 0 || typeof WebSocket === 'undefined') {

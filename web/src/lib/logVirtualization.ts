@@ -38,16 +38,20 @@ export function useVirtualLogWindow(
   const [metrics, setMetrics] = useState<ViewportMetrics>({ scrollTop: 0, height: 0 })
   const frameRef = useRef<number | null>(null)
 
+  const measureNow = useCallback(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const next = { scrollTop: viewport.scrollTop, height: viewport.clientHeight }
+    setMetrics(current => current.scrollTop === next.scrollTop && current.height === next.height ? current : next)
+  }, [viewportRef])
+
   const measure = useCallback(() => {
     if (frameRef.current !== null) return
     frameRef.current = window.requestAnimationFrame(() => {
       frameRef.current = null
-      const viewport = viewportRef.current
-      if (!viewport) return
-      const next = { scrollTop: viewport.scrollTop, height: viewport.clientHeight }
-      setMetrics(current => current.scrollTop === next.scrollTop && current.height === next.height ? current : next)
+      measureNow()
     })
-  }, [viewportRef])
+  }, [measureNow])
 
   useLayoutEffect(() => {
     if (enabled) measure()
@@ -64,6 +68,7 @@ export function useVirtualLogWindow(
 
   useLayoutEffect(() => () => {
     if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current)
+    frameRef.current = null
   }, [])
 
   const viewportHeight = metrics.height || 720
@@ -80,5 +85,6 @@ export function useVirtualLogWindow(
     offsetTop: start * itemHeight,
     totalHeight,
     onScroll: measure,
+    measureNow,
   }
 }

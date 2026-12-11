@@ -116,11 +116,18 @@ export type BuildLogResponse = {
   window_lines?: number
   window_characters?: number
   window_truncated?: boolean
+  before?: number
+  has_older?: boolean
+  history_lines?: number
+  archive_bytes?: number
 }
 
 export type BuildLogWindowOptions = {
   tailLines?: number
   tailCharacters?: number
+  history?: boolean
+  before?: number
+  signal?: AbortSignal
 }
 
 export type BuildQueueCapacity = {
@@ -483,8 +490,10 @@ export const api = {
     const params = new URLSearchParams()
     if (options?.tailLines) params.set('tail_lines', String(options.tailLines))
     if (options?.tailCharacters) params.set('tail_characters', String(options.tailCharacters))
+    if (options?.history) params.set('history', '1')
+    if (options?.before) params.set('before', String(options.before))
     const query = params.toString()
-    return request<BuildLogResponse>('GET', `/builds/${id}/logs${query ? `?${query}` : ''}`)
+    return request<BuildLogResponse>('GET', `/builds/${id}/logs${query ? `?${query}` : ''}`, undefined, { signal: options?.signal })
   },
   getBuildTimeline: (id: number) => request<BuildTimeline>('GET', `/builds/${id}/timeline`),
   getBuildProblems: async (id: number): Promise<BuildProblemReport> =>

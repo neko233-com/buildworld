@@ -1257,18 +1257,16 @@ func (h *handlers) getBuild(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	build, err := h.d.Store.GetBuild(id)
+	loadBuild := h.d.Store.GetBuild
+	if strings.EqualFold(r.URL.Query().Get("include_log"), "false") {
+		loadBuild = h.d.Store.GetBuildWithoutLog
+	}
+	build, err := loadBuild(id)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "build not found")
 		return
 	}
-	result := h.publicBuild(build)
-	if strings.EqualFold(r.URL.Query().Get("include_log"), "false") {
-		// Build logs have their own bounded tail and download endpoints. Avoid
-		// duplicating the durable log in metadata requests from the UI.
-		result.Log = ""
-	}
-	writeJSON(w, http.StatusOK, result)
+	writeJSON(w, http.StatusOK, h.publicBuild(build))
 }
 
 func parseBuildLogTailWindow(r *http.Request) (lines, characters int, requested bool, err error) {
@@ -1311,6 +1309,39 @@ func (h *handlers) getBuildLogs(w http.ResponseWriter, r *http.Request) {
 	lines, characters, requested, err := parseBuildLogTailWindow(r)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if r.URL.Query().Get("history") == "1" {
+		before := int64(0)
+		if cursor := r.URL.Query().Get("before"); cursor != "" {
+			before, err = strconv.ParseInt(cursor, 10, 64)
+			if err != nil || before <= 0 {
+				writeErr(w, http.StatusBadRequest, "invalid log cursor")
+				return
+			}
+		}
+		if !requested {
+			lines, characters = store.BuildLogViewMaxLines, store.BuildLogViewMaxCharacters
+		}
+		historyLines, err := h.d.Store.GetBuildLogHistoryLines()
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, "cannot load log history settings")
+			return
+		}
+		page, err := h.d.Store.GetBuildLogPage(r.Context(), id, before, min(lines, historyLines), min(characters, store.BuildLogViewMaxCharacters))
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				writeErr(w, http.StatusNotFound, "build not found")
+			} else {
+				writeErr(w, http.StatusInternalServerError, "cannot load log history")
+			}
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{
+			"log": page.Log, "before": page.Before, "has_older": page.HasOlder,
+			"history_lines": historyLines, "truncated": page.Truncated,
+			"archive_bytes": store.BuildLogArchiveBytes,
+		})
 		return
 	}
 	if requested {
@@ -3058,6 +3089,7 @@ func (h *handlers) downloadBuildLogs(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("X-BuildWorld-Log-Truncated", strconv.FormatBool(truncated))
 	w.Header().Set("X-BuildWorld-Log-Retention-Characters", strconv.Itoa(store.BuildLogRetentionCharacters))
+	w.Header().Set("X-BuildWorld-Log-Retention-Bytes", strconv.Itoa(store.BuildLogArchiveBytes))
 	w.Write(data)
 }
 

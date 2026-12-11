@@ -168,6 +168,44 @@ describe('BuildLogViewer', () => {
     expect(container.querySelector('.plain-log-footer')?.textContent).toContain('Output lines: 1000')
   })
 
+  it('pages older output in order and resumes the newest window', async () => {
+    getBuildLogs.mockImplementation(async (_id, options) => {
+      if (options?.before === 300) return { log: '[WARN] older warning\n', before: 100, has_older: true }
+      if (options?.before === 100) return { log: '[INFO] first line\n', before: 0, has_older: false }
+      return { log: '[INFO] newest line\n', history_lines: 100_000, before: 300, has_older: true }
+    })
+    await renderViewer()
+    const buttonWith = (label: string) => [...container.querySelectorAll<HTMLButtonElement>('button')]
+      .find(button => button.textContent === label)!
+    const viewport = container.querySelector('.plain-log-viewport')!
+    expect(viewport.textContent).toContain('newest line')
+    expect(viewport.textContent).not.toContain('older warning')
+
+    await act(async () => buttonWith('Load older logs').click())
+    expect(getBuildLogs).toHaveBeenCalledWith(42, expect.objectContaining({ before: 300, history: true }))
+    await act(async () => buttonWith('Load older logs').click())
+    expect([...viewport.querySelectorAll('code')].map(code => code.textContent))
+      .toEqual(['[INFO] first line', '[WARN] older warning', '[INFO] newest line'])
+
+    await act(async () => buttonWith('Back to latest logs').click())
+    expect(viewport.textContent).toContain('newest line')
+    expect(viewport.textContent).not.toContain('first line')
+  })
+
+  it('keeps a cleared screen empty when an older page arrives late', async () => {
+    let finishPage!: (page: {log: string, before: number, has_older: boolean}) => void
+    getBuildLogs.mockImplementation(async (_id, options) => options?.before
+      ? new Promise(resolve => { finishPage = resolve })
+      : { log: 'newest line\n', history_lines: 100_000, before: 300, has_older: true })
+    await renderViewer()
+    const older = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Load older logs')!
+    await act(async () => older.click())
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Clear current screen logs"]')!.click())
+    await act(async () => finishPage({ log: 'old log resurrected\n', before: 0, has_older: false }))
+    expect(container.querySelector('.plain-log-empty')?.textContent).toContain('No logs available')
+    expect(container.textContent).not.toContain('old log resurrected')
+  })
+
   it('clears only the current browser screen without refetching logs', async () => {
     await renderViewer()
 

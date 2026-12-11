@@ -13,6 +13,8 @@ import { BUILD_LOG_WINDOW_MAX_CHARACTERS, BUILD_LOG_WINDOW_MAX_LINES, isNearLogB
 import { LOG_VIRTUALIZATION_THRESHOLD, useVirtualLogWindow } from '../lib/logVirtualization'
 import { readLogTonePreference, writeLogTonePreference } from '../lib/logTone'
 import { useLogFilter } from '../lib/useLogFilter'
+import { LOG_HISTORY_PREFETCH_DISTANCE, useLogHistory, useLogPrependAnchor } from '../lib/useLogHistory'
+import { BuildLogHistory } from '../components/BuildLogHistory'
 import { LogLevelFilters } from '../components/LogLevelFilters'
 import { buildTriggerLabel } from '../lib/buildPresentation'
 import { canEdit } from '../authz'
@@ -128,7 +130,7 @@ function BuildDetailPage() {
   const projectId = Number(build?.project_id)
   const { data: buildProject } = useApi(() => Number.isSafeInteger(projectId) && projectId > 0 ? api.getProject(projectId) : Promise.resolve(null), [projectId])
   const { data: logsResp, loading: logsLoading, error: logsError, reload: reloadLogs, poll: pollLogs } = useApi<BuildLogResponse>(() => validBuildId
-    ? api.getBuildLogs(buildId, { tailLines: BUILD_LOG_WINDOW_MAX_LINES, tailCharacters: BUILD_LOG_WINDOW_MAX_CHARACTERS })
+    ? api.getBuildLogs(buildId, { history: true, tailLines: BUILD_LOG_WINDOW_MAX_LINES, tailCharacters: BUILD_LOG_WINDOW_MAX_CHARACTERS })
     : Promise.resolve({ log: '' }), [buildId, validBuildId])
   const { data: timeline, error: timelineError, reload: reloadTimeline, poll: pollTimeline } = useApi(() => validBuildId ? api.getBuildTimeline(buildId) : Promise.resolve(null), [buildId, validBuildId])
   const loadProblems = activeTab === 'problems' || ['failed', 'test_failed', 'unstable'].includes(build?.status)
@@ -158,23 +160,26 @@ function BuildDetailPage() {
   const isExecuting = build?.status === 'running'
   const isActive = isExecuting || build?.status === 'pending' || build?.status === 'queued' || build?.status === 'pending_approval'
   const isFinished = !!build?.status && !isActive
+  const history = useLogHistory(buildId, logsResp, build?.log_format)
   const { log: liveLog, state: liveLogState, clearLog } = useBuildLogStream({
     buildID: buildId,
     enabled: validBuildId && isActive,
     snapshot: logsResp?.log,
+    lineLimit: Math.min(BUILD_LOG_WINDOW_MAX_LINES, history.limit),
     reloadSnapshot: reloadLogs,
     onBuildStatus: reloadBuild,
   })
-  const displayedLog = useMemo(() => visibleBuildLog(liveLog), [liveLog])
+  const displayedLog = useMemo(() => history.head ?? visibleBuildLog(liveLog), [history.head, liveLog])
   const rawConsoleLines = useMemo(() => displayedLog ? displayedLog.split(/\r?\n/) : [], [displayedLog])
   const normalizedLogQuery = useDeferredValue(logQuery.trim().toLowerCase())
-  const { lines: consoleLines, matches: logMatches, visibleLines: visibleConsoleLines, hiddenLevels, toggleLevel } =
-    useLogFilter(displayedLog, build?.log_format, normalizedLogQuery, filterLogMatches)
+  const { lines: consoleLines, matches: logMatches, visibleLines: visibleConsoleLines, hiddenLevels, searching, toggleLevel } =
+    useLogFilter(displayedLog, build?.log_format, normalizedLogQuery, filterLogMatches, history.historyLines)
   const outputLineCount = useMemo(() => consoleLines.filter(({ line }) => line).length, [consoleLines])
   const currentLogMatch = logMatches[Math.min(activeLogMatch, logMatches.length - 1)]
   const virtualizeConsoleLog = visibleConsoleLines.length > LOG_VIRTUALIZATION_THRESHOLD
   const virtualConsoleLog = useVirtualLogWindow(consoleRef, visibleConsoleLines.length, 14 * 1.66, virtualizeConsoleLog)
   const renderedConsoleLines = useMemo(() => visibleConsoleLines.slice(virtualConsoleLog.start, virtualConsoleLog.end), [virtualConsoleLog.end, virtualConsoleLog.start, visibleConsoleLines])
+  useLogPrependAnchor(consoleRef, visibleConsoleLines, history.olderCount, 14 * 1.66, virtualConsoleLog.measureNow)
   const liveLogStatus = t(`builds.${liveLogState}`)
   const problemsPending = problemsLoading || (!!build && !problems && !problemsError)
 
@@ -268,6 +273,7 @@ function BuildDetailPage() {
     followConsoleRef.current = next
     setFollowConsole(next)
     if (!next) return
+    history.reset()
     const scrollToLatest = () => {
       if (!followConsoleRef.current) return
       const consoleOutput = consoleRef.current
@@ -278,6 +284,7 @@ function BuildDetailPage() {
   }
 
   const clearScreenLogs = () => {
+    history.clear()
     clearLog()
     setLogQuery('')
     setActiveLogMatch(0)
@@ -286,7 +293,7 @@ function BuildDetailPage() {
 
   const scrollToStageLog = (stageName: string) => {
     const stagePattern = new RegExp(`^\\[[^\\]]+\\] \\[${stageName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}\\]`)
-    const visiblePosition = visibleConsoleLines.findIndex(({ index }) => stagePattern.test(rawConsoleLines[index]))
+    const visiblePosition = visibleConsoleLines.findIndex(({ raw }) => stagePattern.test(raw))
     if (visiblePosition < 0) return false
     const logLine = document.getElementById(`build-log-line-${visibleConsoleLines[visiblePosition].index}`)
     if (!logLine) {
@@ -512,7 +519,7 @@ function BuildDetailPage() {
             <Link className="open-log-action secondary-command" to={`/builds/${buildId}/logs`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />{t('builds.openStandaloneLogs')}</Link>
           </header>
           <div className="jenkins-console-controls">
-            <label className="jenkins-console-search"><Search size={14} /><input value={logQuery} onChange={event => { const next = event.target.value; setLogQuery(next); if (next.trim()) setConsoleFollowing(false) }} placeholder={t('builds.searchLogs')} aria-label={t('builds.searchLogs')} /><span aria-live="polite">{normalizedLogQuery ? t('builds.matchProgress').replace('{current}', logMatches.length ? String(Math.min(activeLogMatch + 1, logMatches.length)) : '0').replace('{total}', String(logMatches.length)) : ''}</span></label>
+            <label className="jenkins-console-search"><Search size={14} /><input value={logQuery} onChange={event => { const next = event.target.value; setLogQuery(next); if (next.trim()) setConsoleFollowing(false) }} placeholder={t('builds.searchLogs')} aria-label={t('builds.searchLogs')} /><span aria-live="polite">{searching ? t('builds.searchingLogs') : normalizedLogQuery ? t('builds.matchProgress').replace('{current}', logMatches.length ? String(Math.min(activeLogMatch + 1, logMatches.length)) : '0').replace('{total}', String(logMatches.length)) : ''}</span></label>
             <button type="button" className="clear-screen" onClick={clearScreenLogs} disabled={!displayedLog} aria-label={t('builds.clearScreenLogs')} title={t('builds.clearScreenLogs')}><Eraser size={14} />{t('builds.clearScreenLogs')}</button>
             <button type="button" className={`filter-action ${filterLogMatches ? 'selected' : ''}`} onClick={() => setFilterLogMatches(current => !current)} disabled={!normalizedLogQuery} aria-pressed={filterLogMatches} aria-label={t('builds.filterLogMatches')} title={t('builds.filterLogMatches')}><Filter size={14} />{t('builds.filterLogMatches')}</button>
             {isActive && <button type="button" className={`follow-action ${followConsole ? 'selected' : ''}`} aria-pressed={followConsole} onClick={() => setConsoleFollowing(!followConsole)}>{followConsole ? <Pause size={14} /> : <Play size={14} />}{followConsole ? t('builds.pauseFollow') : t('builds.resumeFollow')}</button>}
@@ -520,13 +527,19 @@ function BuildDetailPage() {
             <button type="button" className="download-action" onClick={() => handleLogDownload('txt')} disabled={downloading !== null} aria-busy={downloading === 'logs-txt'}>{downloading === 'logs-txt' ? <LoaderCircle className="timeline-spinner" size={15} /> : <Download size={15} />}{downloading === 'logs-txt' ? t('builds.downloading') : t('builds.downloadText')}</button>
           </div>
           <LogLevelFilters hiddenLevels={hiddenLevels} onToggle={level => { toggleLevel(level); setActiveLogMatch(0) }} />
-          {logsResp?.truncated && <div className="jenkins-console-retention-warning" role="status">{t('builds.logTruncated').replace('{count}', String(logsResp.retention_characters || 1_000_000))}</div>}
-          {logsResp?.window_truncated && <div className="jenkins-console-retention-warning" role="status">{t('builds.logWindowed').replace('{lines}', String(logsResp.window_lines || BUILD_LOG_WINDOW_MAX_LINES)).replace('{characters}', String(logsResp.window_characters || BUILD_LOG_WINDOW_MAX_CHARACTERS))}</div>}
+          <BuildLogHistory history={history} lineCount={consoleLines.length} onLatest={() => setConsoleFollowing(true)} onLoad={() => {
+            setConsoleFollowing(false)
+            void history.loadOlder()
+          }} />
+          {logsResp?.truncated && logsResp.archive_bytes && <div className="jenkins-console-retention-warning" role="status">{t('builds.logArchiveTruncated')}</div>}
+          {logsResp?.truncated && !logsResp.archive_bytes && <div className="jenkins-console-retention-warning" role="status">{t('builds.logTruncated').replace('{count}', String(logsResp.retention_characters || 1_000_000))}</div>}
+          {!logsResp?.archive_bytes && logsResp?.window_truncated && <div className="jenkins-console-retention-warning" role="status">{t('builds.logWindowed').replace('{lines}', String(logsResp.window_lines || BUILD_LOG_WINDOW_MAX_LINES)).replace('{characters}', String(logsResp.window_characters || BUILD_LOG_WINDOW_MAX_CHARACTERS))}</div>}
           <pre ref={consoleRef} className={`jenkins-console-output ${colorizeLogs ? 'log-tones-enabled' : ''}`} id="out" role="region" aria-label={t('builds.logs')} tabIndex={0} onScroll={() => {
             virtualConsoleLog.onScroll()
             const consoleOutput = consoleRef.current
             if (!consoleOutput) return
             if (followConsoleRef.current && !isNearLogBottom(consoleOutput)) setConsoleFollowing(false)
+            if (!followConsoleRef.current && !normalizedLogQuery && consoleOutput.scrollTop <= LOG_HISTORY_PREFETCH_DISTANCE && !history.error) void history.loadOlder()
           }}>
             {virtualizeConsoleLog && <span className="jenkins-console-spacer" style={{ height: `${virtualConsoleLog.offsetTop}px` }} aria-hidden="true" />}
             {renderedConsoleLines.map(({ line, index, tone }) => <span id={`build-log-line-${index}`} className={`jenkins-console-line ${colorizeLogs ? tone : ''} ${currentLogMatch?.index === index ? 'active-match' : ''}`} key={index}>{line ? highlightLogLine(line, normalizedLogQuery) : '\u00a0'}</span>)}

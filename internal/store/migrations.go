@@ -353,6 +353,7 @@ var schemaMigrations = []schemaMigration{
 	{version: 18, name: "login-and-idempotency-audit-indexes", up: addLoginAndIdempotencyAuditIndexes},
 	{version: 19, name: "worker-runtime-and-operations", up: addWorkerControl},
 	{version: 20, name: "project-log-format", up: addProjectLogFormat},
+	{version: 21, name: "build-log-archive", up: addBuildLogArchive},
 }
 
 func addProjectLogFormat(tx *sql.Tx) error {

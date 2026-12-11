@@ -56,6 +56,7 @@ func defaultGlobalSettings(cfg *config.Config) map[string]string {
 		"artifacts_path":                   "./artifacts",
 		"build_temp_path":                  "./build_temp",
 		store.BuildLogRetentionDaysSetting: strconv.Itoa(store.DefaultBuildLogRetentionDays),
+		store.BuildLogHistoryLinesSetting:  strconv.Itoa(store.DefaultBuildLogHistoryLines),
 		"go_validation_enabled":            "true",
 		"go_version":                       "1.26",
 		"go_checks":                        "fmt,vet,test,build",
@@ -101,6 +102,10 @@ func validateGlobalSetting(name, value string) error {
 		parsed, err := strconv.Atoi(value)
 		if err != nil || parsed < 1 || parsed > 256 {
 			return fmt.Errorf("%s must be between 1 and 256", name)
+		}
+	case store.BuildLogHistoryLinesSetting:
+		if _, err := store.ParseBuildLogHistoryLines(value); err != nil {
+			return err
 		}
 	case store.BuildLogRetentionDaysSetting:
 		if _, err := store.ParseBuildLogRetentionDays(value); err != nil {

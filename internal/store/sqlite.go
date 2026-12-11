@@ -826,6 +826,14 @@ func (s *Store) CreateNextBuildWithApproval(projectID int64, trigger, branch, co
 }
 
 func (s *Store) GetBuild(id int64) (*Build, error) {
+	return s.getBuild(id, "log")
+}
+
+func (s *Store) GetBuildWithoutLog(id int64) (*Build, error) {
+	return s.getBuild(id, "NULL")
+}
+
+func (s *Store) getBuild(id int64, logColumn string) (*Build, error) {
 	b := &Build{}
 	var branch, commit, params, log sql.NullString
 	var started, finished, approvedAt sql.NullTime
@@ -833,7 +841,7 @@ func (s *Store) GetBuild(id int64) (*Build, error) {
 	var waitDep, retriedFrom, approvedBy, testResultID sql.NullInt64
 	var pinned, approvalRequired sql.NullBool
 	err := s.db.QueryRow(
-		"SELECT id, project_id, number, status, trigger, branch, commit_sha, parameters, wait_dependency_on, retried_from, pinned, log, started_at, finished_at, duration_ms, approval_required, approved_by, approved_at, timeout_sec, test_result_id FROM builds WHERE id = ?",
+		"SELECT id, project_id, number, status, trigger, branch, commit_sha, parameters, wait_dependency_on, retried_from, pinned, "+logColumn+", started_at, finished_at, duration_ms, approval_required, approved_by, approved_at, timeout_sec, test_result_id FROM builds WHERE id = ?",
 		id,
 	).Scan(&b.ID, &b.ProjectID, &b.Number, &b.Status, &b.Trigger, &branch, &commit, &params, &waitDep, &retriedFrom, &pinned, &log, &started, &finished, &dur, &approvalRequired, &approvedBy, &approvedAt, &b.TimeoutSec, &testResultID)
 	if err != nil {
@@ -1026,9 +1034,10 @@ func (s *Store) RecoverInterruptedBuilds() (int, error) {
 	}
 
 	for _, id := range ids {
-		args := boundedBuildLogArgs("\n[buildworld] Requeued after interrupted server restart.\n")
-		args = append(args, id)
-		if _, err := tx.Exec("UPDATE builds SET status='pending', started_at=NULL, finished_at=NULL, duration_ms=NULL, log="+appendBuildLogExpression+" WHERE id=?", args...); err != nil {
+		if err := appendBuildLog(tx, id, "\n[buildworld] Requeued after interrupted server restart.\n"); err != nil {
+			return 0, err
+		}
+		if _, err := tx.Exec("UPDATE builds SET status='pending', started_at=NULL, finished_at=NULL, duration_ms=NULL WHERE id=?", id); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec("UPDATE build_queue_items SET status='queued', started_at=NULL WHERE build_id=?", id); err != nil {
@@ -1175,14 +1184,28 @@ func (s *Store) AppendBuildLog(id int64, line string) error {
 	if err := s.CaptureReleaseResults(id, line); err != nil {
 		return err
 	}
-	args := boundedBuildLogArgs(line)
-	args = append(args, id)
-	_, err := s.db.Exec("UPDATE builds SET log = "+appendBuildLogExpression+" WHERE id = ?", args...)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := appendBuildLog(tx, id, line); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func appendBuildLog(tx *sql.Tx, id int64, line string) error {
+	line = boundBuildLogEntry(line)
+	if err := appendBuildLogChunk(tx, id, line); err != nil {
+		return err
+	}
+	args := append(boundedBuildLogArgs(line), id)
+	_, err := tx.Exec("UPDATE builds SET log = "+appendBuildLogExpression+" WHERE id = ?", args...)
 	return err
 }
 
 func boundedBuildLogArgs(line string) []any {
-	line = boundBuildLogEntry(line)
 	markerCharacters := utf8.RuneCountInString(BuildLogTruncationMarker)
 	retainedCharacters := BuildLogRetentionCharacters - markerCharacters
 	return []any{
@@ -1215,9 +1238,18 @@ func IsBuildLogTruncated(log string) bool {
 }
 
 func (s *Store) SetBuildLog(id int64, log string) error {
-	log = retainCompleteBuildLog(log)
-	_, err := s.db.Exec("UPDATE builds SET log = ? WHERE id = ?", log, id)
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := replaceBuildLogChunks(tx, id, log); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE builds SET log = ? WHERE id = ?", retainCompleteBuildLog(log), id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func retainCompleteBuildLog(log string) string {

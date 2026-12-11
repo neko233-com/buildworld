@@ -1,0 +1,35 @@
+.build-log-history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 4px 0 8px;
+  font-size: 12px;
+}
+
+.build-log-history button {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+.build-log-history button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.plain-log-page > .build-log-history {
+  padding-inline: 18px;
+}
+
+.plain-log-page:has(> .log-level-filters):has(> .build-log-history) {
+  grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+}
+
+.jenkins-console-output,
+.plain-log-viewport {
+  overflow-anchor: none;
+}

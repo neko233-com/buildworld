@@ -56,17 +56,28 @@ func (s *Store) PurgeExpiredBuildLogs(retentionDays int, now time.Time) (int64, 
 		return 0, fmt.Errorf("build log retention must be between %d and %d days", MinBuildLogRetentionDays, MaxBuildLogRetentionDays)
 	}
 	cutoff := now.Add(-time.Duration(retentionDays) * 24 * time.Hour)
-	result, err := s.db.Exec(`
-		UPDATE builds
-		SET log = ?
-		WHERE status IN ('success', 'failed', 'cancelled')
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	const eligible = `status IN ('success', 'failed', 'cancelled')
 		  AND pinned = 0
 		  AND COALESCE(finished_at, started_at) IS NOT NULL
 		  AND COALESCE(finished_at, started_at) < ?
 		  AND COALESCE(log, '') <> ''
-		  AND log <> ?`, BuildLogExpiredMarker, cutoff, BuildLogExpiredMarker)
+		  AND log <> ?`
+	if _, err := tx.Exec(`DELETE FROM build_log_chunks WHERE build_id IN (SELECT id FROM builds WHERE `+eligible+`)`, cutoff, BuildLogExpiredMarker); err != nil {
+		return 0, err
+	}
+	result, err := tx.Exec(`UPDATE builds SET log = ? WHERE `+eligible, BuildLogExpiredMarker, cutoff, BuildLogExpiredMarker)
 	if err != nil {
 		return 0, err
 	}
-	return result.RowsAffected()
+	count, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return count, tx.Commit()
 }
