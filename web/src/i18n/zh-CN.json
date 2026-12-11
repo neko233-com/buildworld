@@ -393,6 +393,9 @@
     "macosProtectedDirectoryWarning": "此 Jenkinsfile 引用了 macOS 受保护目录；Jenkins 的隐私权限不会继承给 Buildworld。切换前请将引用的工作区、文件、脚本或可执行程序移出 Desktop、Documents、Downloads，或明确授权可信的实际安装 server。"
   },
   "projectDetail": {
+    "logFormat": "日志格式",
+    "logFormatText": "纯文本",
+    "logFormatHelp": "如果应用日志每行输出一个 JSON 对象，请选择 JSON。",
     "pipeline": "Jenkinsfile Pipeline",
     "schedule": "定时调度",
     "overview": "概览",
@@ -663,6 +666,17 @@
   },
   "builds": {
     "targetServers": "目标服号：",
+    "logLevels": {
+      "label": "日志级别",
+      "trace": "TRACE",
+      "debug": "DEBUG",
+      "info": "INFO",
+      "warn": "WARN",
+      "error": "ERROR",
+      "fatal": "FATAL",
+      "unclassified": "未分级"
+    },
+    "noMatchingLogLines": "没有符合当前筛选条件的日志。",
     "title": "构建历史",
     "buildNumber": "构建 #",
     "status": "状态",

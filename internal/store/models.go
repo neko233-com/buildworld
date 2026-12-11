@@ -49,6 +49,7 @@ type Project struct {
 	GroupID            *int64    `json:"group_id,omitempty"`
 	Tags               []string  `json:"tags"`
 	Config             string    `json:"config"`
+	LogFormat          string    `json:"log_format"`
 	PipelineFormat     string    `json:"pipeline_format,omitempty"`
 	PipelineSourceMode string    `json:"pipeline_source_mode,omitempty"`
 	PipelineSCMRepo    string    `json:"pipeline_scm_repo,omitempty"`
@@ -81,6 +82,7 @@ type ProjectSummary struct {
 	TemplateID         *int64    `json:"template_id,omitempty"`
 	GroupID            *int64    `json:"group_id,omitempty"`
 	Tags               []string  `json:"tags"`
+	LogFormat          string    `json:"log_format"`
 	PipelineFormat     string    `json:"pipeline_format,omitempty"`
 	PipelineSourceMode string    `json:"pipeline_source_mode,omitempty"`
 	Favorite           bool      `json:"favorite"`
@@ -94,6 +96,7 @@ type ProjectSummary struct {
 type Build struct {
 	ID               int64                 `json:"id"`
 	ProjectID        int64                 `json:"project_id"`
+	LogFormat        string                `json:"log_format,omitempty"`
 	Number           int                   `json:"number"`
 	Status           string                `json:"status"`
 	Trigger          string                `json:"trigger"`

@@ -11,6 +11,7 @@ import PipelineSourceEditor from '../components/PipelineSourceEditor'
 import { useApi } from '../hooks'
 import { useI18n } from '../i18n'
 import { isTypeScriptPipelineSource, prettyPipelineSource, resolvePipelineSourceLanguage } from '../lib/configFormat'
+import { normalizeLogFormat, type LogFormat } from '../lib/logTone'
 import { isPipelineValidationReady, pendingPipelineValidation } from '../lib/pipelineValidation'
 import { readScheduleFromPipeline, removeScheduleFromPipeline, writeScheduleToPipeline } from '../lib/pipelineSchedule'
 import { sortProjectGroups } from '../lib/projectGroups'
@@ -33,6 +34,7 @@ type ProjectConfigureForm = {
   tags: string
   config: string
   vcs_root_id: number | null
+  log_format: LogFormat
   template_id: number | null
   pipeline_format: PipelineFormat
   pipeline_source_mode: PipelineSourceMode
@@ -63,6 +65,7 @@ function projectToForm(project: any): ProjectConfigureForm {
     tags: (project.tags || []).join(', '),
     config: project.config || '',
     vcs_root_id: project.vcs_root_id ?? null,
+    log_format: normalizeLogFormat(project.log_format),
     template_id: project.template_id ?? null,
     pipeline_format: normalizePipelineFormat(project),
     pipeline_source_mode: project.pipeline_source_mode === 'scm' ? 'scm' : 'inline',
@@ -343,6 +346,7 @@ function ProjectConfigurePage() {
         tags: tagsFromInput(form.tags),
         config,
         pipeline_format: form.pipeline_format,
+        log_format: form.log_format,
         pipeline_source_mode: form.pipeline_source_mode,
         pipeline_scm_repo: form.pipeline_scm_repo,
         pipeline_scm_branch: form.pipeline_scm_branch,
@@ -431,6 +435,17 @@ function ProjectConfigurePage() {
             <label className="jenkins-configure-wide"><span>{t('projectDetail.repositoryUrl')}</span><input readOnly={!editable} value={form.repo_url} onChange={setText('repo_url')} /></label>
             <label><span>{t('projects.defaultBranch')}</span><input readOnly={!editable} value={form.default_branch} onChange={setText('default_branch')} /></label>
             <label><span>{t('projectGroups.title')}</span><select disabled={!editable || !groupData} aria-busy={!groupData && !groupsError} value={form.group_id ?? ''} onChange={setID('group_id')}><option value="">{t('projectGroups.ungrouped')}</option>{form.group_id != null && !groups.some(group => group.id === form.group_id) && <option value={form.group_id}>#{form.group_id}</option>}{groups.map((group: any) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label>
+            <label>
+              <span id="jenkins-configure-log-format-label">{t('projectDetail.logFormat')}</span>
+              <select disabled={!editable} value={form.log_format} aria-labelledby="jenkins-configure-log-format-label" aria-describedby="jenkins-configure-log-format-help" onChange={event => {
+                const log_format = normalizeLogFormat(event.target.value)
+                setForm(current => current ? { ...current, log_format } : current)
+              }}>
+                <option value="text">{t('projectDetail.logFormatText')}</option>
+                <option value="json">JSON</option>
+              </select>
+              <small id="jenkins-configure-log-format-help">{t('projectDetail.logFormatHelp')}</small>
+            </label>
             <label><span>{t('templates.title')}</span><select id="jenkins-configure-template" disabled={!editable || !templates} aria-busy={!templates && !templatesError} value={form.template_id ?? ''} onChange={setID('template_id')}><option value="">{t('templates.none')}</option>{form.template_id != null && !templates?.some(template => template.id === form.template_id) && <option value={form.template_id}>#{form.template_id}</option>}{templates?.map((template: any) => <option key={template.id} value={template.id}>{template.name}</option>)}</select><small>{t('templates.selectionHelp')}</small></label>
             <label className="jenkins-configure-wide"><span>{t('projects.tags')}</span><input readOnly={!editable} value={form.tags} onChange={setText('tags')} placeholder={t('projectDetail.tagsPlaceholder')} /><small>{t('projects.tagsHelp')}</small></label>
           </div>

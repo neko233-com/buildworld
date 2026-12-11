@@ -286,9 +286,9 @@ func (s *Store) GetProject(id int64) (*Project, error) {
 	var vcsRootID, templateID, groupID sql.NullInt64
 	var tagsJSON string
 	err := s.db.QueryRow(
-		"SELECT id, name, description, repo_url, repo_type, default_branch, vcs_root_id, template_id, group_id, tags, config, pipeline_format, pipeline_source_mode, pipeline_scm_repo, pipeline_scm_branch, pipeline_scm_path, created_by, created_at, updated_at, favorite, quick_access, enabled, http_trigger_enabled, http_trigger_token, build_on_startup, EXISTS(SELECT 1 FROM env_vars e WHERE e.scope='project_config' AND e.project_id=projects.id AND e.name='pull_request_webhook' AND e.value='same-repository') FROM projects WHERE id = ?",
+		"SELECT id, name, description, repo_url, repo_type, default_branch, vcs_root_id, template_id, group_id, tags, config, log_format, pipeline_format, pipeline_source_mode, pipeline_scm_repo, pipeline_scm_branch, pipeline_scm_path, created_by, created_at, updated_at, favorite, quick_access, enabled, http_trigger_enabled, http_trigger_token, build_on_startup, EXISTS(SELECT 1 FROM env_vars e WHERE e.scope='project_config' AND e.project_id=projects.id AND e.name='pull_request_webhook' AND e.value='same-repository') FROM projects WHERE id = ?",
 		id,
-	).Scan(&p.ID, &p.Name, &p.Description, &p.RepoURL, &p.RepoType, &p.DefaultBranch, &vcsRootID, &templateID, &groupID, &tagsJSON, &p.Config, &p.PipelineFormat, &p.PipelineSourceMode, &p.PipelineSCMRepo, &p.PipelineSCMBranch, &p.PipelineSCMPath, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt, &p.Favorite, &p.QuickAccess, &p.Enabled, &p.HTTPTriggerEnabled, &p.HTTPTriggerToken, &p.BuildOnStartup, &p.PullRequestWebhook)
+	).Scan(&p.ID, &p.Name, &p.Description, &p.RepoURL, &p.RepoType, &p.DefaultBranch, &vcsRootID, &templateID, &groupID, &tagsJSON, &p.Config, &p.LogFormat, &p.PipelineFormat, &p.PipelineSourceMode, &p.PipelineSCMRepo, &p.PipelineSCMBranch, &p.PipelineSCMPath, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt, &p.Favorite, &p.QuickAccess, &p.Enabled, &p.HTTPTriggerEnabled, &p.HTTPTriggerToken, &p.BuildOnStartup, &p.PullRequestWebhook)
 	if err != nil {
 		return nil, err
 	}
@@ -313,9 +313,9 @@ func (s *Store) GetProjectByName(name string) (*Project, error) {
 	var vcsRootID, templateID, groupID sql.NullInt64
 	var tagsJSON string
 	err := s.db.QueryRow(
-		"SELECT id, name, description, repo_url, repo_type, default_branch, vcs_root_id, template_id, group_id, tags, config, pipeline_format, pipeline_source_mode, pipeline_scm_repo, pipeline_scm_branch, pipeline_scm_path, created_by, created_at, updated_at, favorite, quick_access, enabled, http_trigger_enabled, http_trigger_token, build_on_startup, EXISTS(SELECT 1 FROM env_vars e WHERE e.scope='project_config' AND e.project_id=projects.id AND e.name='pull_request_webhook' AND e.value='same-repository') FROM projects WHERE name = ?",
+		"SELECT id, name, description, repo_url, repo_type, default_branch, vcs_root_id, template_id, group_id, tags, config, log_format, pipeline_format, pipeline_source_mode, pipeline_scm_repo, pipeline_scm_branch, pipeline_scm_path, created_by, created_at, updated_at, favorite, quick_access, enabled, http_trigger_enabled, http_trigger_token, build_on_startup, EXISTS(SELECT 1 FROM env_vars e WHERE e.scope='project_config' AND e.project_id=projects.id AND e.name='pull_request_webhook' AND e.value='same-repository') FROM projects WHERE name = ?",
 		name,
-	).Scan(&p.ID, &p.Name, &p.Description, &p.RepoURL, &p.RepoType, &p.DefaultBranch, &vcsRootID, &templateID, &groupID, &tagsJSON, &p.Config, &p.PipelineFormat, &p.PipelineSourceMode, &p.PipelineSCMRepo, &p.PipelineSCMBranch, &p.PipelineSCMPath, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt, &p.Favorite, &p.QuickAccess, &p.Enabled, &p.HTTPTriggerEnabled, &p.HTTPTriggerToken, &p.BuildOnStartup, &p.PullRequestWebhook)
+	).Scan(&p.ID, &p.Name, &p.Description, &p.RepoURL, &p.RepoType, &p.DefaultBranch, &vcsRootID, &templateID, &groupID, &tagsJSON, &p.Config, &p.LogFormat, &p.PipelineFormat, &p.PipelineSourceMode, &p.PipelineSCMRepo, &p.PipelineSCMBranch, &p.PipelineSCMPath, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt, &p.Favorite, &p.QuickAccess, &p.Enabled, &p.HTTPTriggerEnabled, &p.HTTPTriggerToken, &p.BuildOnStartup, &p.PullRequestWebhook)
 	if err != nil {
 		return nil, err
 	}
@@ -337,7 +337,7 @@ func (s *Store) GetProjectByName(name string) (*Project, error) {
 
 func (s *Store) ListProjects() ([]*Project, error) {
 	rows, err := s.db.Query(`SELECT p.id, p.name, p.description, p.repo_url, p.repo_type, p.default_branch,
-		p.vcs_root_id, p.template_id, p.group_id, p.tags, p.config, p.pipeline_format,
+		p.vcs_root_id, p.template_id, p.group_id, p.tags, p.config, p.log_format, p.pipeline_format,
 		p.pipeline_source_mode, p.pipeline_scm_repo, p.pipeline_scm_branch, p.pipeline_scm_path,
 		p.created_by, p.created_at, p.updated_at, p.favorite, p.quick_access, p.enabled, p.http_trigger_enabled, p.http_trigger_token, p.build_on_startup,
 		EXISTS(SELECT 1 FROM env_vars e WHERE e.scope='project_config' AND e.project_id=p.id AND e.name='pull_request_webhook' AND e.value='same-repository')
@@ -353,7 +353,7 @@ func (s *Store) ListProjects() ([]*Project, error) {
 		p := &Project{}
 		var vcsRootID, templateID, groupID sql.NullInt64
 		var tagsJSON string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.RepoURL, &p.RepoType, &p.DefaultBranch, &vcsRootID, &templateID, &groupID, &tagsJSON, &p.Config, &p.PipelineFormat, &p.PipelineSourceMode, &p.PipelineSCMRepo, &p.PipelineSCMBranch, &p.PipelineSCMPath, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt, &p.Favorite, &p.QuickAccess, &p.Enabled, &p.HTTPTriggerEnabled, &p.HTTPTriggerToken, &p.BuildOnStartup, &p.PullRequestWebhook); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.RepoURL, &p.RepoType, &p.DefaultBranch, &vcsRootID, &templateID, &groupID, &tagsJSON, &p.Config, &p.LogFormat, &p.PipelineFormat, &p.PipelineSourceMode, &p.PipelineSCMRepo, &p.PipelineSCMBranch, &p.PipelineSCMPath, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt, &p.Favorite, &p.QuickAccess, &p.Enabled, &p.HTTPTriggerEnabled, &p.HTTPTriggerToken, &p.BuildOnStartup, &p.PullRequestWebhook); err != nil {
 			return nil, err
 		}
 		if vcsRootID.Valid {
@@ -377,7 +377,7 @@ func (s *Store) ListProjects() ([]*Project, error) {
 func (s *Store) ListProjectSummaries() ([]*ProjectSummary, error) {
 	rows, err := s.db.Query(`
 		SELECT id, name, description, repo_url, repo_type, default_branch,
-			vcs_root_id, template_id, group_id, tags, pipeline_format, pipeline_source_mode,
+			vcs_root_id, template_id, group_id, tags, log_format, pipeline_format, pipeline_source_mode,
 			created_by, created_at, updated_at, favorite, quick_access, enabled
 		FROM projects
 		LEFT JOIN project_display_order project_order ON project_order.project_id=projects.id
@@ -394,7 +394,7 @@ func (s *Store) ListProjectSummaries() ([]*ProjectSummary, error) {
 		if err := rows.Scan(
 			&project.ID, &project.Name, &project.Description, &project.RepoURL,
 			&project.RepoType, &project.DefaultBranch, &vcsRootID, &templateID,
-			&groupID, &tagsJSON, &project.PipelineFormat, &project.PipelineSourceMode,
+			&groupID, &tagsJSON, &project.LogFormat, &project.PipelineFormat, &project.PipelineSourceMode,
 			&project.CreatedBy, &project.CreatedAt, &project.UpdatedAt,
 			&project.Favorite, &project.QuickAccess, &project.Enabled,
 		); err != nil {
@@ -426,7 +426,7 @@ func (s *Store) ListProjectSummaries() ([]*ProjectSummary, error) {
 func (s *Store) ListQuickAccessProjects() ([]*ProjectSummary, error) {
 	rows, err := s.db.Query(`
 		SELECT id, name, description, repo_url, repo_type, default_branch,
-			vcs_root_id, template_id, group_id, tags, pipeline_format, pipeline_source_mode,
+			vcs_root_id, template_id, group_id, tags, log_format, pipeline_format, pipeline_source_mode,
 			created_by, created_at, updated_at, favorite, quick_access, enabled
 		FROM projects
 		LEFT JOIN project_display_order project_order ON project_order.project_id=projects.id
@@ -444,7 +444,7 @@ func (s *Store) ListQuickAccessProjects() ([]*ProjectSummary, error) {
 		if err := rows.Scan(
 			&project.ID, &project.Name, &project.Description, &project.RepoURL,
 			&project.RepoType, &project.DefaultBranch, &vcsRootID, &templateID,
-			&groupID, &tagsJSON, &project.PipelineFormat, &project.PipelineSourceMode,
+			&groupID, &tagsJSON, &project.LogFormat, &project.PipelineFormat, &project.PipelineSourceMode,
 			&project.CreatedBy, &project.CreatedAt, &project.UpdatedAt,
 			&project.Favorite, &project.QuickAccess, &project.Enabled,
 		); err != nil {
@@ -591,8 +591,13 @@ func (s *Store) SetProjectPipelineSource(id int64, format, sourceMode, scmRepo, 
 	return err
 }
 
+func (s *Store) SetProjectLogFormat(id int64, format string) error {
+	_, err := s.db.Exec("UPDATE projects SET log_format=?, updated_at=? WHERE id=?", format, time.Now(), id)
+	return err
+}
+
 func (s *Store) ListProjectsByVCSRoot(vcsRootID int64) ([]*Project, error) {
-	rows, err := s.db.Query("SELECT id, name, description, repo_url, repo_type, default_branch, vcs_root_id, template_id, group_id, tags, config, pipeline_format, pipeline_source_mode, pipeline_scm_repo, pipeline_scm_branch, pipeline_scm_path, created_by, created_at, updated_at, favorite, quick_access, enabled FROM projects WHERE vcs_root_id = ?", vcsRootID)
+	rows, err := s.db.Query("SELECT id, name, description, repo_url, repo_type, default_branch, vcs_root_id, template_id, group_id, tags, config, log_format, pipeline_format, pipeline_source_mode, pipeline_scm_repo, pipeline_scm_branch, pipeline_scm_path, created_by, created_at, updated_at, favorite, quick_access, enabled FROM projects WHERE vcs_root_id = ?", vcsRootID)
 	if err != nil {
 		return nil, err
 	}
@@ -602,7 +607,7 @@ func (s *Store) ListProjectsByVCSRoot(vcsRootID int64) ([]*Project, error) {
 		p := &Project{}
 		var vrid, tid, gid sql.NullInt64
 		var tagsJSON string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.RepoURL, &p.RepoType, &p.DefaultBranch, &vrid, &tid, &gid, &tagsJSON, &p.Config, &p.PipelineFormat, &p.PipelineSourceMode, &p.PipelineSCMRepo, &p.PipelineSCMBranch, &p.PipelineSCMPath, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt, &p.Favorite, &p.QuickAccess, &p.Enabled); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.RepoURL, &p.RepoType, &p.DefaultBranch, &vrid, &tid, &gid, &tagsJSON, &p.Config, &p.LogFormat, &p.PipelineFormat, &p.PipelineSourceMode, &p.PipelineSCMRepo, &p.PipelineSCMBranch, &p.PipelineSCMPath, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt, &p.Favorite, &p.QuickAccess, &p.Enabled); err != nil {
 			return nil, err
 		}
 		if vrid.Valid {

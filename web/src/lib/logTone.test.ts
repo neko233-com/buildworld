@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { LOG_TONE_STORAGE_KEY, logTone, logTones, readLogTonePreference, writeLogTonePreference } from './logTone'
+import { LOG_TONE_STORAGE_KEY, logTone, normalizeLogFormat, parseLogLines, readLogTonePreference, writeLogTonePreference } from './logTone'
 
 describe('logTone', () => {
   it('detects common error and warning levels and defaults every other line to info', () => {
@@ -35,6 +35,26 @@ describe('logTone', () => {
       '[15:46:50] [Live Log Monitor] service recovered',
     ]
 
-    expect(logTones(lines)).toEqual(['error', 'error', 'error', 'error', 'error', 'info'])
+    const entries = parseLogLines(lines.join('\n'), 'text')
+    expect(entries.map(entry => entry.tone)).toEqual(['error', 'error', 'error', 'error', 'error', 'info'])
+    expect(entries.map(entry => entry.level)).toEqual(['error', 'error', 'error', 'error', 'error', 'unclassified'])
+  })
+
+  it('reads application levels from the declared format and keeps unclassified output', () => {
+    const lines = [
+      '[15:46:49] [Watch] 2026-12-11 15:46:49,033 | WARN | socket reset',
+      '[15:46:49] [INFO] [Watch] waiting after an error',
+      '[15:46:49] [Watch] {"level":20,"msg":"a warning is mentioned"}',
+      '[15:46:49] [Watch] {"severity":"error","message":"connection lost"}',
+      '[15:46:49] [Watch] {"message":"has no level but mentions error"}',
+      '[15:46:49] [Watch] {incomplete JSON',
+    ].join('\n')
+
+    expect(parseLogLines(lines, normalizeLogFormat(undefined)).map(entry => entry.level))
+      .toEqual(['warn', 'info', 'unclassified', 'unclassified', 'unclassified', 'unclassified'])
+    const json = parseLogLines(lines, 'json')
+    expect(json.map(entry => entry.level)).toEqual(['warn', 'info', 'debug', 'error', 'unclassified', 'unclassified'])
+    expect(json[2].line).toBe('{"level":20,"msg":"a warning is mentioned"}')
+    expect(json[4].tone).toBe('info')
   })
 })

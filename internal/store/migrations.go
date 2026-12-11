@@ -352,6 +352,16 @@ var schemaMigrations = []schemaMigration{
 	{version: 17, name: "jenkins-scm-checkouts", up: addJenkinsSCMCheckouts},
 	{version: 18, name: "login-and-idempotency-audit-indexes", up: addLoginAndIdempotencyAuditIndexes},
 	{version: 19, name: "worker-runtime-and-operations", up: addWorkerControl},
+	{version: 20, name: "project-log-format", up: addProjectLogFormat},
+}
+
+func addProjectLogFormat(tx *sql.Tx) error {
+	exists, err := sqliteColumnExists(tx, "projects", "log_format")
+	if err != nil || exists {
+		return err
+	}
+	_, err = tx.Exec(`ALTER TABLE projects ADD COLUMN log_format TEXT NOT NULL DEFAULT 'text' CHECK (log_format IN ('text', 'json'))`)
+	return err
 }
 
 // addLoginAndIdempotencyAuditIndexes keeps login protection and request lookup bounded as audit history grows.

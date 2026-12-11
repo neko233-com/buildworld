@@ -8,10 +8,12 @@ import { useApi, useVisiblePolling } from '../hooks'
 import { useBuildLogStream } from '../useBuildLogStream'
 import { dialogs } from '../components/AppDialogs'
 import { PageState } from '../components/PageState'
-import { buildLogMessage, timelineProgress, visibleBuildLog, type BuildTimelineStep } from '../lib/buildTimeline'
+import { timelineProgress, visibleBuildLog, type BuildTimelineStep } from '../lib/buildTimeline'
 import { BUILD_LOG_WINDOW_MAX_CHARACTERS, BUILD_LOG_WINDOW_MAX_LINES, isNearLogBottom } from '../lib/logFollow'
-import { findLogMatches, LOG_VIRTUALIZATION_THRESHOLD, logWindowRows, useVirtualLogWindow } from '../lib/logVirtualization'
-import { logTones, readLogTonePreference, writeLogTonePreference } from '../lib/logTone'
+import { LOG_VIRTUALIZATION_THRESHOLD, useVirtualLogWindow } from '../lib/logVirtualization'
+import { readLogTonePreference, writeLogTonePreference } from '../lib/logTone'
+import { useLogFilter } from '../lib/useLogFilter'
+import { LogLevelFilters } from '../components/LogLevelFilters'
 import { buildTriggerLabel } from '../lib/buildPresentation'
 import { canEdit } from '../authz'
 import { formatDateTime } from '../lib/dateTime'
@@ -163,16 +165,14 @@ function BuildDetailPage() {
   })
   const displayedLog = useMemo(() => visibleBuildLog(liveLog), [liveLog])
   const rawConsoleLines = useMemo(() => displayedLog ? displayedLog.split(/\r?\n/) : [], [displayedLog])
-  const consoleLines = useMemo(() => rawConsoleLines.map(buildLogMessage), [rawConsoleLines])
-  const consoleTones = useMemo(() => colorizeLogs ? logTones(rawConsoleLines) : [], [colorizeLogs, rawConsoleLines])
-  const logLines = useMemo(() => consoleLines.filter(Boolean), [consoleLines])
   const normalizedLogQuery = useDeferredValue(logQuery.trim().toLowerCase())
-  const logMatches = useMemo(() => findLogMatches(consoleLines, normalizedLogQuery), [consoleLines, normalizedLogQuery])
-  const filteredMatches = filterLogMatches && normalizedLogQuery ? logMatches : null
-  const visibleLineCount = filteredMatches?.length ?? consoleLines.length
-  const virtualizeConsoleLog = visibleLineCount > LOG_VIRTUALIZATION_THRESHOLD
-  const virtualConsoleLog = useVirtualLogWindow(consoleRef, visibleLineCount, 14 * 1.66, virtualizeConsoleLog)
-  const renderedConsoleLines = useMemo(() => logWindowRows(consoleLines, filteredMatches, virtualConsoleLog.start, virtualConsoleLog.end), [consoleLines, filteredMatches, virtualConsoleLog.end, virtualConsoleLog.start])
+  const { lines: consoleLines, matches: logMatches, visibleLines: visibleConsoleLines, hiddenLevels, toggleLevel } =
+    useLogFilter(displayedLog, build?.log_format, normalizedLogQuery, filterLogMatches)
+  const outputLineCount = useMemo(() => consoleLines.filter(({ line }) => line).length, [consoleLines])
+  const currentLogMatch = logMatches[Math.min(activeLogMatch, logMatches.length - 1)]
+  const virtualizeConsoleLog = visibleConsoleLines.length > LOG_VIRTUALIZATION_THRESHOLD
+  const virtualConsoleLog = useVirtualLogWindow(consoleRef, visibleConsoleLines.length, 14 * 1.66, virtualizeConsoleLog)
+  const renderedConsoleLines = useMemo(() => visibleConsoleLines.slice(virtualConsoleLog.start, virtualConsoleLog.end), [virtualConsoleLog.end, virtualConsoleLog.start, visibleConsoleLines])
   const liveLogStatus = t(`builds.${liveLogState}`)
   const problemsPending = problemsLoading || (!!build && !problems && !problemsError)
 
@@ -214,27 +214,25 @@ function BuildDetailPage() {
     scrollToLatest()
     const frame = window.requestAnimationFrame(scrollToLatest)
     return () => window.cancelAnimationFrame(frame)
-  }, [activeTab, displayedLog])
+  }, [activeTab, visibleConsoleLines])
 
   useEffect(() => {
     setActiveLogMatch(0)
   }, [normalizedLogQuery])
 
   useLayoutEffect(() => {
-    if (activeTab !== 'current' || !normalizedLogQuery || !logMatches.length) return
-    const match = Math.min(activeLogMatch, logMatches.length - 1)
-    const lineIndex = logMatches[match]
+    if (activeTab !== 'current' || !currentLogMatch) return
     const viewport = consoleRef.current
     if (!viewport) return
     if (virtualizeConsoleLog) {
       const lineHeight = 14 * 1.66
-      const position = filterLogMatches ? match : lineIndex
+      const position = visibleConsoleLines.indexOf(currentLogMatch)
       viewport.scrollTop = Math.max(0, position * lineHeight - (viewport.clientHeight - lineHeight) / 2)
       virtualConsoleLog.onScroll()
     } else {
-      viewport.querySelector(`#build-log-line-${lineIndex}`)?.scrollIntoView?.({ block: 'nearest' })
+      viewport.querySelector(`#build-log-line-${currentLogMatch.index}`)?.scrollIntoView?.({ block: 'nearest' })
     }
-  }, [activeLogMatch, activeTab, filterLogMatches, logMatches, normalizedLogQuery, virtualConsoleLog.onScroll, virtualizeConsoleLog])
+  }, [activeTab, currentLogMatch, visibleConsoleLines, virtualConsoleLog.onScroll, virtualizeConsoleLog])
 
   useEffect(() => {
     if (activeTab !== 'current') return
@@ -253,7 +251,7 @@ function BuildDetailPage() {
     const stageName = requestedStageLogRef.current
     if (activeTab !== 'current' || !stageName) return
     scrollToStageLog(stageName)
-  }, [activeTab, consoleLines, virtualConsoleLog.start])
+  }, [activeTab, visibleConsoleLines, virtualConsoleLog.start])
 
   useEffect(() => {
     if (!window.matchMedia) return
@@ -288,12 +286,12 @@ function BuildDetailPage() {
 
   const scrollToStageLog = (stageName: string) => {
     const stagePattern = new RegExp(`^\\[[^\\]]+\\] \\[${stageName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}\\]`)
-    const lineIndex = rawConsoleLines.findIndex(line => stagePattern.test(line))
-    const logLine = lineIndex >= 0 ? document.getElementById(`build-log-line-${lineIndex}`) : null
+    const visiblePosition = visibleConsoleLines.findIndex(({ index }) => stagePattern.test(rawConsoleLines[index]))
+    if (visiblePosition < 0) return false
+    const logLine = document.getElementById(`build-log-line-${visibleConsoleLines[visiblePosition].index}`)
     if (!logLine) {
-      const visiblePosition = filteredMatches ? filteredMatches.indexOf(lineIndex) : lineIndex
       const consoleOutput = consoleRef.current
-      if (visiblePosition < 0 || !consoleOutput || filterLogMatches) return false
+      if (!consoleOutput) return false
       requestedStageLogRef.current = stageName
       followConsoleRef.current = false
       setFollowConsole(false)
@@ -454,7 +452,7 @@ function BuildDetailPage() {
           <h2>{t('builds.build')} #{build.number}</h2>
           <dl>
             <div><dt>{t('builds.currentStage')}</dt><dd>{lastStage}</dd></div>
-            <div><dt>{t('builds.outputLines')}</dt><dd>{logLines.length}</dd></div>
+            <div><dt>{t('builds.outputLines')}</dt><dd>{outputLineCount}</dd></div>
             <div><dt>{t('builds.duration')}</dt><dd>{formatDuration(build.duration_ms)}</dd></div>
             <div><dt>{t('builds.trigger')}</dt><dd>{buildTriggerLabel(t, build.trigger)}</dd></div>
           </dl>
@@ -521,6 +519,7 @@ function BuildDetailPage() {
               <Link className="open-log-action" to={`/builds/${buildId}/logs`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />{t('builds.openStandaloneLogs')}</Link>
             </div>
           </header>
+          <LogLevelFilters hiddenLevels={hiddenLevels} onToggle={level => { toggleLevel(level); setActiveLogMatch(0) }} />
           {logsResp?.truncated && <div className="jenkins-console-retention-warning" role="status">{t('builds.logTruncated').replace('{count}', String(logsResp.retention_characters || 1_000_000))}</div>}
           {logsResp?.window_truncated && <div className="jenkins-console-retention-warning" role="status">{t('builds.logWindowed').replace('{lines}', String(logsResp.window_lines || BUILD_LOG_WINDOW_MAX_LINES)).replace('{characters}', String(logsResp.window_characters || BUILD_LOG_WINDOW_MAX_CHARACTERS))}</div>}
           <pre ref={consoleRef} className={`jenkins-console-output ${colorizeLogs ? 'log-tones-enabled' : ''}`} id="out" role="region" aria-label={t('builds.logs')} tabIndex={0} onScroll={() => {
@@ -528,7 +527,14 @@ function BuildDetailPage() {
             const consoleOutput = consoleRef.current
             if (!consoleOutput) return
             if (followConsoleRef.current && !isNearLogBottom(consoleOutput)) setConsoleFollowing(false)
-          }}>{visibleLineCount ? virtualizeConsoleLog ? <><span className="jenkins-console-spacer" style={{ height: `${virtualConsoleLog.offsetTop}px` }} aria-hidden="true" />{renderedConsoleLines.map(({ line, index }) => <span id={`build-log-line-${index}`} className={`jenkins-console-line ${colorizeLogs ? consoleTones[index] : ''} ${logMatches[activeLogMatch] === index ? 'active-match' : ''}`} key={index}>{line ? highlightLogLine(line, normalizedLogQuery) : '\u00a0'}</span>)}<span className="jenkins-console-spacer" style={{ height: `${Math.max(0, virtualConsoleLog.totalHeight - virtualConsoleLog.end * (14 * 1.66))}px` }} aria-hidden="true" /></> : renderedConsoleLines.map(({ line, index }) => <span id={`build-log-line-${index}`} className={`jenkins-console-line ${colorizeLogs ? consoleTones[index] : ''} ${logMatches[activeLogMatch] === index ? 'active-match' : ''}`} key={index}>{line ? highlightLogLine(line, normalizedLogQuery) : '\u00a0'}</span>) : logsLoading ? t('common.loading') : filterLogMatches && normalizedLogQuery ? t('common.noData') : isActive ? t('builds.waitingForLogs') : t('builds.noLogs')}</pre>
+          }}>
+            {virtualizeConsoleLog && <span className="jenkins-console-spacer" style={{ height: `${virtualConsoleLog.offsetTop}px` }} aria-hidden="true" />}
+            {renderedConsoleLines.map(({ line, index, tone }) => <span id={`build-log-line-${index}`} className={`jenkins-console-line ${colorizeLogs ? tone : ''} ${currentLogMatch?.index === index ? 'active-match' : ''}`} key={index}>{line ? highlightLogLine(line, normalizedLogQuery) : '\u00a0'}</span>)}
+            {virtualizeConsoleLog && <span className="jenkins-console-spacer" style={{ height: `${Math.max(0, virtualConsoleLog.totalHeight - virtualConsoleLog.end * (14 * 1.66))}px` }} aria-hidden="true" />}
+            {!visibleConsoleLines.length && (logsLoading ? t('common.loading')
+              : consoleLines.length ? t('builds.noMatchingLogLines')
+              : isActive ? t('builds.waitingForLogs') : t('builds.noLogs'))}
+          </pre>
           {isExecuting && <div className="jenkins-console-progress" role="status" aria-live="polite">{followConsole ? <LoaderCircle className="timeline-spinner" size={16} /> : <Pause size={16} />}{followConsole ? liveLogStatus : t('builds.followPaused')}</div>}
         </section>
         </div>

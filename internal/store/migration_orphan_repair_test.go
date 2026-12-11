@@ -66,6 +66,7 @@ func TestProjectHistoryReferenceMigrationRepairsProductionOrphansWithForeignKeys
 		"17:jenkins-scm-checkouts",
 		"18:login-and-idempotency-audit-indexes",
 		"19:worker-runtime-and-operations",
+		"20:project-log-format",
 	}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("migration ledger = %v, want %v", got, want)
 	}

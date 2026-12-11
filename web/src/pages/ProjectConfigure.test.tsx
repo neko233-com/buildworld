@@ -119,8 +119,12 @@ describe('ProjectConfigure', () => {
     expect(container.querySelector('[aria-label="Build flow source"]')).toBeNull()
     expect(container.querySelector('option[value="12"]')?.textContent).toBe('Shared pipeline')
     expect(container.querySelector<HTMLSelectElement>('#jenkins-configure-template')?.value).toBe('12')
+    const logFormat = container.querySelector<HTMLSelectElement>('select[aria-describedby="jenkins-configure-log-format-help"]')!
+    expect(logFormat.value).toBe('text')
 
     await act(async () => {
+      logFormat.value = 'json'
+      logFormat.dispatchEvent(new Event('change', { bubbles: true }))
       container.querySelector<HTMLButtonElement>('button[value="apply"]')?.click()
       await Promise.resolve()
       await Promise.resolve()
@@ -141,6 +145,7 @@ describe('ProjectConfigure', () => {
       group_id: 13,
       tags: ['go', 'production'],
       config: '',
+      log_format: 'json',
       pipeline_format: 'jenkinsfile',
       pipeline_source_mode: 'scm',
       pipeline_scm_repo: 'ssh://git.example.test/ci.git',

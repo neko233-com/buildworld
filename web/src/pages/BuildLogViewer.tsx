@@ -6,10 +6,12 @@ import { api, type BuildLogResponse } from '../api'
 import { useApi, useVisiblePolling } from '../hooks'
 import { useBuildLogStream } from '../useBuildLogStream'
 import { useI18n } from '../i18n'
-import { buildLogMessage, visibleBuildLog } from '../lib/buildTimeline'
+import { visibleBuildLog } from '../lib/buildTimeline'
 import { BUILD_LOG_WINDOW_MAX_CHARACTERS, BUILD_LOG_WINDOW_MAX_LINES, isNearLogBottom } from '../lib/logFollow'
-import { findLogMatches, LOG_VIRTUALIZATION_THRESHOLD, logWindowRows, useVirtualLogWindow } from '../lib/logVirtualization'
-import { logTones, readLogTonePreference, writeLogTonePreference } from '../lib/logTone'
+import { LOG_VIRTUALIZATION_THRESHOLD, useVirtualLogWindow } from '../lib/logVirtualization'
+import { readLogTonePreference, writeLogTonePreference, type LogLine } from '../lib/logTone'
+import { useLogFilter } from '../lib/useLogFilter'
+import { LogLevelFilters } from '../components/LogLevelFilters'
 import { PageState } from '../components/PageState'
 
 function highlightLine(line: string, query: string) {
@@ -84,17 +86,14 @@ function BuildLogViewerPage() {
     onBuildStatus: reloadBuild,
   })
   const source = useMemo(() => visibleBuildLog(streamLog), [streamLog])
-  const rawLines = useMemo(() => source ? source.split('\n') : [], [source])
-  const lines = useMemo(() => rawLines.map(buildLogMessage), [rawLines])
-  const lineTones = useMemo(() => colorizeLogs ? logTones(rawLines) : [], [colorizeLogs, rawLines])
   const normalizedQuery = useDeferredValue(query.trim().toLowerCase())
-  const matches = useMemo(() => findLogMatches(lines, normalizedQuery), [lines, normalizedQuery])
-  const filteredMatches = filterLogMatches && normalizedQuery ? matches : null
-  const visibleLineCount = filteredMatches?.length ?? lines.length
-  const virtualizeLog = !wrap && visibleLineCount > LOG_VIRTUALIZATION_THRESHOLD
-  const virtualLog = useVirtualLogWindow(logViewportRef, visibleLineCount, 20, virtualizeLog)
-  const renderedLines = useMemo(() => logWindowRows(lines, filteredMatches, virtualLog.start, virtualLog.end), [filteredMatches, lines, virtualLog.end, virtualLog.start])
-  const renderLogLine = useCallback(({ line, index }: { line: string, index: number }) => <div key={index} ref={element => { if (element) lineRefs.current.set(index, element); else lineRefs.current.delete(index) }} className={`${colorizeLogs ? lineTones[index] : ''} ${matches[activeMatch] === index ? 'active-match' : ''}`}><span>{index + 1}</span><code>{highlightLine(line, normalizedQuery)}</code></div>, [activeMatch, colorizeLogs, lineTones, matches, normalizedQuery])
+  const { lines, visibleLines, matches, hiddenLevels, toggleLevel } =
+    useLogFilter(source, build?.log_format, normalizedQuery, filterLogMatches)
+  const currentMatch = matches[Math.min(activeMatch, matches.length - 1)]
+  const virtualizeLog = !wrap && visibleLines.length > LOG_VIRTUALIZATION_THRESHOLD
+  const virtualLog = useVirtualLogWindow(logViewportRef, visibleLines.length, 20, virtualizeLog)
+  const renderedLines = useMemo(() => visibleLines.slice(virtualLog.start, virtualLog.end), [virtualLog.end, virtualLog.start, visibleLines])
+  const renderLogLine = useCallback(({ line, index, tone }: LogLine) => <div key={index} ref={element => { if (element) lineRefs.current.set(index, element); else lineRefs.current.delete(index) }} className={`${colorizeLogs ? tone : ''} ${currentMatch?.index === index ? 'active-match' : ''}`}><span>{index + 1}</span><code>{highlightLine(line, normalizedQuery)}</code></div>, [colorizeLogs, currentMatch, normalizedQuery])
 
   const scrollToLatest = useCallback(() => {
     if (!followRef.current) return
@@ -135,23 +134,21 @@ function BuildLogViewerPage() {
   }, [normalizedQuery])
 
   useLayoutEffect(() => {
-    if (normalizedQuery && matches.length) {
-      const match = Math.min(activeMatch, matches.length - 1)
-      const lineIndex = matches[match]
+    if (currentMatch) {
       const viewport = logViewportRef.current
       if (virtualizeLog && viewport) {
-        const position = filterLogMatches ? match : lineIndex
+        const position = visibleLines.indexOf(currentMatch)
         viewport.scrollTop = Math.max(0, position * 20 - (viewport.clientHeight - 20) / 2)
         virtualLog.onScroll()
       } else {
-        lineRefs.current.get(lineIndex)?.scrollIntoView?.({ block: 'nearest' })
+        lineRefs.current.get(currentMatch.index)?.scrollIntoView?.({ block: 'nearest' })
       }
       return
     }
     if (!normalizedQuery && followRef.current) {
       scrollToLatest()
     }
-  }, [activeMatch, filterLogMatches, matches, normalizedQuery, scrollToLatest, source, virtualLog.onScroll, virtualizeLog])
+  }, [currentMatch, normalizedQuery, scrollToLatest, visibleLines, virtualLog.onScroll, virtualizeLog])
 
   useEffect(() => {
     const viewport = logViewportRef.current
@@ -255,15 +252,16 @@ function BuildLogViewerPage() {
       <button type="button" className="match-nav" aria-label={t('builds.nextMatch')} title={t('builds.nextMatch')} disabled={!matches.length} onClick={() => moveMatch(1)}><ArrowDown size={14} /></button>
       {running && <strong role="status" aria-live="polite" aria-atomic="true"><i />{t(`builds.${streamState}`)}</strong>}
     </section>
+    <LogLevelFilters hiddenLevels={hiddenLevels} onToggle={level => { toggleLevel(level); setActiveMatch(0) }} />
 
     <div className="plain-log-viewport" ref={logViewportRef} role="region" aria-label={t('builds.logs')} tabIndex={0} onScroll={() => {
       virtualLog.onScroll()
       const viewport = logViewportRef.current
       if (viewport && followRef.current && !isNearLogBottom(viewport)) setFollowing(false)
     }}>
-      {visibleLineCount ? <div className={`plain-log-lines ${virtualizeLog ? 'is-virtualized' : ''}`} style={virtualizeLog ? { height: `${virtualLog.totalHeight}px` } : undefined}>
-        {virtualizeLog ? <div className="plain-log-lines-window" style={{ transform: `translateY(${virtualLog.offsetTop}px)` }}>{renderedLines.map(renderLogLine)}</div> : renderedLines.map(renderLogLine)}
-      </div> : <div className="plain-log-empty"><FileText size={22} /><span>{filterLogMatches && normalizedQuery ? t('common.noData') : running ? t('builds.waitingForLogs') : t('builds.noLogs')}</span></div>}
+      {visibleLines.length ? <div className={`plain-log-lines ${virtualizeLog ? 'is-virtualized' : ''}`} style={virtualizeLog ? { height: `${virtualLog.totalHeight}px` } : undefined}>
+        {virtualizeLog ? <div className="plain-log-lines-window" style={{ transform: `translateY(${virtualLog.offsetTop}px)` }}>{renderedLines.map(renderLogLine)}</div> : visibleLines.map(renderLogLine)}
+      </div> : <div className="plain-log-empty"><FileText size={22} /><span>{lines.length ? t('builds.noMatchingLogLines') : running ? t('builds.waitingForLogs') : t('builds.noLogs')}</span></div>}
     </div>
     <footer className="plain-log-footer"><span>{t('builds.outputLines')}: {lines.length}</span><span>{follow ? t('builds.followingOutput') : t('builds.followPaused')}</span><span>UTF-8</span></footer>
   </main>

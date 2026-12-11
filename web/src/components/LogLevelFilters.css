@@ -1,0 +1,58 @@
+.log-level-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+}
+
+.plain-log-page:has(> .log-level-filters) {
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+}
+
+.log-level-filters > span {
+  margin-right: 4px;
+}
+
+.log-level-filters > button {
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+}
+
+.log-level-filters > button[aria-pressed="true"] {
+  border-color: #c4d7ed;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-strong);
+}
+
+.log-level-filters > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.plain-log-page > .log-level-filters {
+  padding-inline: 18px;
+  border-bottom: 1px solid #dbe2e7;
+}
+
+.plain-log-page.theme-dark > .log-level-filters {
+  color: #aebdc6;
+  border-bottom-color: #26343d;
+}
+
+.plain-log-page.theme-dark .log-level-filters > button {
+  border-color: #3a4953;
+}
+
+.plain-log-page.theme-dark .log-level-filters > button[aria-pressed="true"] {
+  color: #dff6ff;
+  border-color: #3283a0;
+  background: #1d3a47;
+}

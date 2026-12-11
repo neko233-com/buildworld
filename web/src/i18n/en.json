@@ -393,6 +393,9 @@
     "macosProtectedDirectoryWarning": "This Jenkinsfile references a macOS protected folder. Jenkins privacy access is not inherited by Buildworld. Move the referenced workspace, file, script, or executable outside Desktop, Documents, or Downloads, or explicitly authorize the trusted installed server before cutover."
   },
   "projectDetail": {
+    "logFormat": "Log format",
+    "logFormatText": "Plain text",
+    "logFormatHelp": "Choose JSON when each application log entry is a JSON object on its own line.",
     "pipeline": "Jenkinsfile Pipeline",
     "schedule": "Schedule",
     "overview": "Overview",
@@ -663,6 +666,17 @@
   },
   "builds": {
     "targetServers": "Target servers:",
+    "logLevels": {
+      "label": "Log levels",
+      "trace": "TRACE",
+      "debug": "DEBUG",
+      "info": "INFO",
+      "warn": "WARN",
+      "error": "ERROR",
+      "fatal": "FATAL",
+      "unclassified": "No level"
+    },
+    "noMatchingLogLines": "No logs match the current filters.",
     "title": "Build History",
     "buildNumber": "Build #",
     "status": "Status",

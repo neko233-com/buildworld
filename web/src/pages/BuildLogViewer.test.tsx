@@ -263,6 +263,39 @@ describe('BuildLogViewer', () => {
     expect(container.textContent).not.toContain('Stage: Prepare')
   })
 
+  it('combines JSON level toggles with search and continues filtering live entries', async () => {
+    getBuild.mockResolvedValue({ id: 42, number: 7, project_id: 3, status: 'running', log_format: 'json' })
+    getBuildLogs.mockResolvedValue({
+      log: '[10:00:00] [Watch] {"level":"info","msg":"sample ready"}\n[10:00:01] [Watch] {"level":"error","msg":"sample failed"}',
+    })
+    await renderViewer()
+
+    const search = container.querySelector<HTMLInputElement>('input[aria-label="Search logs"]')!
+    const info = [...container.querySelectorAll<HTMLButtonElement>('.log-level-filters button')]
+      .find(button => button.textContent === 'INFO')!
+    const viewport = container.querySelector('.plain-log-viewport')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'sample')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+      info.click()
+    })
+    expect(info.getAttribute('aria-pressed')).toBe('false')
+    expect(viewport.textContent).not.toContain('sample ready')
+    expect(viewport.querySelector('.active-match code')?.textContent).toContain('sample failed')
+
+    await act(async () => MockWebSocket.instances.at(-1)?.emitMessage({
+      type: 'build:log',
+      payload: { timestamp: '10:00:02', stage: 'Watch', line: '{"level":"info","msg":"sample live"}' },
+    }))
+    await waitForLogBatch()
+    expect(viewport.textContent).not.toContain('sample live')
+
+    await act(async () => info.click())
+    expect(viewport.textContent).toContain('sample ready')
+    expect(viewport.textContent).toContain('sample live')
+    expect(viewport.querySelector('.active-match code')?.textContent).toContain('sample ready')
+  })
+
   it('colors error, warning, and default info lines without filtering and persists the accessible toggle', async () => {
     getBuildLogs.mockResolvedValueOnce({
       log: [

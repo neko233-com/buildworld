@@ -270,6 +270,7 @@ type createProjectReq struct {
 	GroupID            *int64   `json:"group_id"`
 	Tags               []string `json:"tags"`
 	Config             string   `json:"config"`
+	LogFormat          *string  `json:"log_format"`
 	PipelineFormat     string   `json:"pipeline_format"`
 	PipelineSourceMode string   `json:"pipeline_source_mode"`
 	PipelineSCMRepo    string   `json:"pipeline_scm_repo"`
@@ -279,6 +280,10 @@ type createProjectReq struct {
 	BuildOnStartup     *bool    `json:"build_on_startup"`
 	PullRequestWebhook *bool    `json:"pull_request_webhook"`
 	HTTPTriggerEnabled *bool    `json:"http_trigger_enabled"`
+}
+
+func (req createProjectReq) validLogFormat() bool {
+	return req.LogFormat == nil || *req.LogFormat == "text" || *req.LogFormat == "json"
 }
 
 func validatePullRequestWebhook(enabled bool, req createProjectReq) error {
@@ -395,6 +400,10 @@ func (h *handlers) createProject(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "name is required")
 		return
 	}
+	if !req.validLogFormat() {
+		writeErr(w, http.StatusUnprocessableEntity, "log_format must be text or json")
+		return
+	}
 	repoType, err := store.NormalizeRepositoryType(req.RepoType)
 	if err != nil {
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())
@@ -458,6 +467,12 @@ func (h *handlers) createProject(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.LogFormat != nil {
+		if err := h.d.Store.SetProjectLogFormat(p.ID, *req.LogFormat); err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
 	p, _ = h.d.Store.GetProject(p.ID)
 	writeJSON(w, http.StatusCreated, publicProject(r, p))
 }
@@ -490,6 +505,10 @@ func (h *handlers) updateProject(w http.ResponseWriter, r *http.Request) {
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" {
 		writeErr(w, http.StatusBadRequest, "name is required")
+		return
+	}
+	if !req.validLogFormat() {
+		writeErr(w, http.StatusUnprocessableEntity, "log_format must be text or json")
 		return
 	}
 	repoType, err := store.NormalizeRepositoryType(req.RepoType)
@@ -559,6 +578,12 @@ func (h *handlers) updateProject(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.HTTPTriggerEnabled != nil {
 		if err := h.setProjectHTTPTrigger(id, *req.HTTPTriggerEnabled, existing.HTTPTriggerToken); err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if req.LogFormat != nil {
+		if err := h.d.Store.SetProjectLogFormat(id, *req.LogFormat); err != nil {
 			writeErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -930,6 +955,7 @@ func (h *handlers) publicBuild(build *store.Build) *store.Build {
 	config := h.loadProjectBuildConfigForPresentation(project)
 	redactAll := strings.EqualFold(strings.TrimSpace(project.PipelineSourceMode), "scm")
 	result := redactBuildParameters(build, secretBuildParameterNames(config), redactAll)
+	result.LogFormat = project.LogFormat
 	_ = h.d.Store.AttachReleaseResults([]*store.Build{result})
 	if approval, approvalErr := h.d.Store.GetBuildApprovalByBuild(build.ID); approvalErr == nil {
 		if policy, policyErr := engine.ResolveApprovalPolicy(config); policyErr == nil {
