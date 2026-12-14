@@ -244,6 +244,13 @@ describe('ProjectDetail Jenkins Job status', () => {
     expect(buildList.querySelector('a[href="/builds/970"]')).toBeNull()
   })
 
+  it('builds immediately with the disabled log-attach default', async () => {
+    vi.mocked(api.validateProject).mockResolvedValue({ valid: true, format: 'jenkinsfile', stages: 1, steps: 1, parameters: [{ name: 'ATTACH_LIVE_LOG_ONLY', type: 'boolean', default: false }], allow_long_running: false })
+    await renderPage()
+    await act(async () => button('Build Now').click())
+    expect(api.triggerBuild).toHaveBeenCalledWith(7)
+    expect(container.querySelector('output[aria-label="location"]')?.textContent).toBe('/builds/520')
+  })
   it('routes every parameterized Jenkins job to Build with Parameters', async () => {
     vi.mocked(api.validateProject).mockResolvedValue({ valid: true, format: 'yaml', stages: 1, steps: 1, parameters: [{ name: 'ENV', type: 'choice', default: 'dev' }], allow_long_running: false })
     await renderPage()
